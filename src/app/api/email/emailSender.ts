@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { CreateEmailOptions } from 'resend';
 import escapeString from 'escape-html';
 import { adminDb } from '@/lib/firebase/admin';
@@ -37,6 +38,10 @@ export async function sendEmailWithRetry(
   const maxRetries = 3;
   let attempt = 0;
   let lastError: unknown;
+
+  // Shared by the attempts below: if one times out after Resend accepted it,
+  // the next attempt does not deliver the email a second time.
+  const idempotencyKey = randomUUID();
 
   // Use deterministic email ID for idempotency across retries if not provided
   const emailId = existingEmailId || `email_${bookingId}_${emailType.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
@@ -140,7 +145,7 @@ export async function sendEmailWithRetry(
       const data = await resend.emails.send({
         replyTo: 'healwithsaarthi@gmail.com',
         ...options,
-      });
+      }, { idempotencyKey });
       
       if (data.error) {
         throw new Error(data.error.message || 'Unknown Resend error');

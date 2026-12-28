@@ -1,4 +1,12 @@
 import { Resend } from 'resend';
+import { EMAIL_API_TIMEOUT_MS } from '@/shared/constants/outboundTimeouts';
+
+/** Resend has no timeout option, but it hands these options straight to `fetch`. */
+class ResendWithTimeout extends Resend {
+  override fetchRequest<T>(path: string, options: RequestInit = {}) {
+    return super.fetchRequest<T>(path, { ...options, signal: AbortSignal.timeout(EMAIL_API_TIMEOUT_MS) });
+  }
+}
 
 let client: Resend | null = null;
 
@@ -18,7 +26,7 @@ export function getResendClient(): Resend {
     if (!apiKey) {
       throw new Error('RESEND_API_KEY is not configured');
     }
-    client = new Resend(apiKey);
+    client = new ResendWithTimeout(apiKey);
   }
   return client;
 }

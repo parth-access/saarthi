@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { Resend } from 'resend';
 import { z } from 'zod';
 import escapeString from 'escape-html';
 import { adminDb } from '@/lib/firebase/admin';
@@ -9,12 +8,6 @@ import {
   generateContactConfirmationText,
 } from '../_lib/emailTemplates';
 
-// Initialize Resend
-let resend: Resend | null = null;
-if (process.env.RESEND_API_KEY) {
-  resend = new Resend(process.env.RESEND_API_KEY);
-}
-
 const ContactPayloadSchema = z.object({
   name: z.string().min(1).max(100),
   email: z.string().email().max(100),
@@ -22,6 +15,7 @@ const ContactPayloadSchema = z.object({
   honeypot: z.string().max(0).optional().or(z.literal('')), // Must be empty
 });
 
+import { getResendClient } from '../_lib/resendClient';
 import { getClientIp } from '../_lib/rateLimit';
 import { checkDistributedRateLimit } from '../_lib/distributedRateLimit';
 
@@ -71,7 +65,8 @@ export async function POST(request: Request) {
       userAgent: request.headers.get('user-agent') || 'unknown',
     });
 
-    if (resend) {
+    if (process.env.RESEND_API_KEY) {
+      const resend = getResendClient();
       // The enquiry is already saved, so email failures must not turn into a
       // 500 — the visitor would resubmit and create duplicate contacts.
       try {
