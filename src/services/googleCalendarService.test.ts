@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { parseSessionTimeIST, GoogleCalendarService } from './googleCalendarService';
+import { calendarEventIdFor, parseSessionTimeIST, GoogleCalendarService } from './googleCalendarService';
 import { firestoreBookingRepository } from '@/domains/booking/repository/FirestoreBookingRepository';
 import { registerCalendarListeners } from '@/shared/events/listeners/CalendarListener';
 import { sendEmailAction } from '@/app/api/email/emailSender';
@@ -348,6 +348,65 @@ describe('GoogleCalendarService', () => {
 
       expect(ok).toBe(true);
       expect(mockDocUpdate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('timeouts — a creation that reached Google without us seeing the reply', () => {
+    const eventId = calendarEventIdFor('bk_real_789');
+    const conflict = { response: { status: 409 } };
+
+    it('gives the Calendar client and the token refresh a time limit', async () => {
+      REAL_CREDS();
+      const { google } = await import('googleapis');
+      vi.mocked(firestoreBookingRepository.findById).mockResolvedValue(confirmedBooking() as any);
+      mockEventsInsert.mockResolvedValue({ data: { id: eventId, hangoutLink: 'https://meet.google.com/a' } });
+
+      await GoogleCalendarService.createOrSyncCalendarEvent('bk_real_789');
+
+      expect(google.calendar).toHaveBeenCalledWith(expect.objectContaining({ timeout: 10_000 }));
+    });
+
+    it('uses an event id Google accepts', () => {
+      expect(eventId).toMatch(/^[a-v0-9]{5,1024}$/);
+    });
+
+    it('adopts the existing event at the current time instead of inserting a second one', async () => {
+      REAL_CREDS();
+      vi.mocked(firestoreBookingRepository.findById).mockResolvedValue(confirmedBooking() as any);
+      mockEventsInsert.mockRejectedValueOnce(conflict);
+      mockEventsGet.mockResolvedValueOnce({ data: { id: eventId, status: 'confirmed' } });
+      mockEventsPatch.mockResolvedValueOnce({ data: { id: eventId, hangoutLink: 'https://meet.google.com/a' } });
+
+      const result = await GoogleCalendarService.createOrSyncCalendarEvent('bk_real_789');
+
+      expect(result).toMatchObject({ success: true, calendarEventId: eventId, meetingUrl: 'https://meet.google.com/a' });
+      expect(mockEventsInsert).toHaveBeenCalledTimes(1);
+      expect(mockEventsPatch.mock.calls[0][0].requestBody.start.dateTime).toBe('2026-11-20T16:00:00+05:30');
+    });
+
+    it('creates a fresh event when the id belongs to a deleted one', async () => {
+      REAL_CREDS();
+      vi.mocked(firestoreBookingRepository.findById).mockResolvedValue(confirmedBooking() as any);
+      mockEventsInsert
+        .mockRejectedValueOnce(conflict)
+        .mockResolvedValueOnce({ data: { id: 'fresh', hangoutLink: 'https://meet.google.com/b' } });
+      mockEventsGet.mockResolvedValueOnce({ data: { id: eventId, status: 'cancelled' } });
+
+      const result = await GoogleCalendarService.createOrSyncCalendarEvent('bk_real_789');
+
+      expect(result.calendarEventId).toBe('fresh');
+      expect(mockEventsInsert.mock.calls[1][0].requestBody.id).toBeUndefined();
+    });
+
+    it('removes the event when the booking is cancelled after a failed creation', async () => {
+      REAL_CREDS();
+      vi.mocked(firestoreBookingRepository.findById).mockResolvedValue(
+        confirmedBooking({ status: 'cancelled', calendarStatus: 'FAILED' }) as any
+      );
+      mockEventsDelete.mockResolvedValueOnce({});
+
+      expect(await GoogleCalendarService.cancelCalendarEvent('bk_real_789')).toBe(true);
+      expect(mockEventsDelete).toHaveBeenCalledWith(expect.objectContaining({ eventId }));
     });
   });
 

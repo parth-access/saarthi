@@ -3,7 +3,9 @@
 // booking-touching route imports, so a static import put it into the cold
 // start of routes (availability, lock-slot) that never call Calendar.
 const loadGoogle = async () => (await import('googleapis')).google;
+import { createHash } from 'node:crypto';
 import { SESSION_DURATION_MINUTES } from '@/shared/constants';
+import { GOOGLE_API_TIMEOUT_MS } from '@/shared/constants/outboundTimeouts';
 import { adminDb } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { firestoreBookingRepository } from '@/domains/booking/repository/FirestoreBookingRepository';
@@ -39,6 +41,20 @@ interface TherapistContact {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type GoogleApiError = { code?: number; response?: { status?: number } } & Record<string, any>;
 
+function googleErrorStatus(err: unknown): number | undefined {
+  const { code, response } = (err ?? {}) as GoogleApiError;
+  return Number(response?.status ?? code) || undefined;
+}
+
+/**
+ * The event id we ask Google to use for a booking. Being derivable from the
+ * booking, it finds an event whose creation timed out before we saw the reply.
+ * Google allows only 0-9 and a-v in ids, which hex satisfies.
+ */
+export function calendarEventIdFor(bookingId: string): string {
+  return createHash('sha256').update(bookingId).digest('hex');
+}
+
 export class GoogleCalendarService {
   private static async getOAuth2Client() {
     const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -50,11 +66,13 @@ export class GoogleCalendarService {
     }
 
     const google = await loadGoogle();
-    const oauth2Client = new google.auth.OAuth2(
+    const oauth2Client = new google.auth.OAuth2({
       clientId,
       clientSecret,
-      process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:3000'
-    );
+      redirectUri: process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:3000',
+      // Covers the access-token refresh, which happens outside the Calendar client.
+      transporterOptions: { timeout: GOOGLE_API_TIMEOUT_MS },
+    });
 
     // The refresh token was granted by SAARTHI_ACCOUNT_EMAIL; googleapis auto-refreshes
     // short-lived access tokens from it on every request.
@@ -68,7 +86,7 @@ export class GoogleCalendarService {
     const oauth2Client = await this.getOAuth2Client();
     if (!oauth2Client) return null;
     const google = await loadGoogle();
-    return google.calendar({ version: 'v3', auth: oauth2Client });
+    return google.calendar({ version: 'v3', auth: oauth2Client, timeout: GOOGLE_API_TIMEOUT_MS });
   }
 
   private static getCalendarId(): string {
@@ -125,6 +143,48 @@ Session Type: ${booking.sessionType || 'Individual'}`,
       end: { dateTime: endIso, timeZone: 'Asia/Kolkata' },
       attendees,
     };
+  }
+
+  /**
+   * Creates the booking's event under its deterministic id. A 409 means an
+   * earlier attempt reached Google although we never saw the reply: that event
+   * is brought up to date (the booking may have moved since) instead of
+   * inviting everyone to a second one.
+   */
+  private static async insertOrAdoptEvent(
+    calendar: NonNullable<Awaited<ReturnType<typeof GoogleCalendarService.getCalendarClient>>>,
+    booking: Booking,
+    therapist: TherapistContact
+  ) {
+    const calendarId = this.getCalendarId();
+    const eventId = calendarEventIdFor(booking.id);
+    const eventBody = this.buildEventBody(booking, therapist);
+    const insert = (id?: string) =>
+      calendar.events.insert({
+        calendarId,
+        requestBody: {
+          ...eventBody,
+          ...(id ? { id } : {}),
+          conferenceData: {
+            createRequest: {
+              requestId: `meet_${booking.id}`,
+              conferenceSolutionKey: { type: 'hangoutsMeet' },
+            },
+          },
+        },
+        conferenceDataVersion: 1,
+      });
+
+    try {
+      return await insert(eventId);
+    } catch (err) {
+      if (googleErrorStatus(err) !== 409) throw err;
+    }
+
+    const existing = await calendar.events.get({ calendarId, eventId });
+    // Google never frees a deleted event's id, so let it pick a new one.
+    if (existing.data.status === 'cancelled') return insert();
+    return calendar.events.patch({ calendarId, eventId, requestBody: eventBody, conferenceDataVersion: 1 });
   }
 
   private static async markRetryRequired(booking: Booking, error: string): Promise<void> {
@@ -245,21 +305,7 @@ Session Type: ${booking.sessionType || 'Individual'}`,
       const therapist = await this.fetchTherapistContact(booking.therapistId);
 
       // 4. Create the real event with a real Google Meet conference.
-      const eventBody = {
-        ...this.buildEventBody(booking, therapist),
-        conferenceData: {
-          createRequest: {
-            requestId: `meet_${booking.id}`,
-            conferenceSolutionKey: { type: 'hangoutsMeet' },
-          },
-        },
-      };
-
-      const response = await calendar.events.insert({
-        calendarId,
-        requestBody: eventBody,
-        conferenceDataVersion: 1,
-      });
+      const response = await this.insertOrAdoptEvent(calendar, booking, therapist);
 
       const eventId = response.data.id;
       if (!eventId) {
@@ -450,7 +496,11 @@ Session Type: ${booking.sessionType || 'Individual'}`,
         return true;
       }
 
-      if (!booking.googleCalendarEventId) {
+      // A failed creation may still have reached Google, so its event is looked for by id.
+      const eventId = booking.googleCalendarEventId
+        ?? (booking.calendarStatus === 'FAILED' ? calendarEventIdFor(booking.id) : undefined);
+
+      if (!eventId) {
         // Nothing scheduled -> idempotent success. Reflect cancelled state.
         if (booking.calendarStatus !== 'CANCELLED') {
           booking.calendarStatus = 'CANCELLED';
@@ -468,12 +518,10 @@ Session Type: ${booking.sessionType || 'Individual'}`,
       }
 
       const calendarId = this.getCalendarId();
-      const eventId = booking.googleCalendarEventId;
-
       try {
         await calendar.events.delete({ calendarId, eventId });
       } catch (delErr) {
-        const status = (delErr as GoogleApiError)?.code ?? (delErr as GoogleApiError)?.response?.status;
+        const status = googleErrorStatus(delErr);
         if (status === 404 || status === 410) {
           logger.info('CALENDAR', `Calendar event ${eventId} already absent (status ${status}); treating as cancelled`, {
             bookingId,
