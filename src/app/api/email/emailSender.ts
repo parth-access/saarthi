@@ -29,6 +29,16 @@ import { buildReceipt } from '@/domains/payment/Receipt';
 import { renderReceiptPdf, receiptFileName } from '@/server/pdf/renderReceiptPdf';
 import type { Booking } from '@/domains/booking/entities/Booking';
 
+/**
+ * The `emails` doc id, which is also what stops a duplicate send: a retry builds
+ * the same id and finds it already sent. Emails that can legitimately repeat for
+ * one booking pass an `occurrence` so each repeat gets its own id.
+ */
+function emailDocId(bookingId: string, emailType: string, occurrence?: string): string {
+  const suffix = occurrence ? `${emailType}_${occurrence}` : emailType;
+  return `email_${bookingId}_${suffix.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
 export async function sendEmailWithRetry(
   options: CreateEmailOptions, 
   bookingId: string, 
@@ -44,7 +54,7 @@ export async function sendEmailWithRetry(
   const idempotencyKey = randomUUID();
 
   // Use deterministic email ID for idempotency across retries if not provided
-  const emailId = existingEmailId || `email_${bookingId}_${emailType.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const emailId = existingEmailId || emailDocId(bookingId, emailType);
   const emailRef = adminDb.collection('emails').doc(emailId);
   const existingSnap = await emailRef.get();
 
@@ -553,7 +563,11 @@ export async function sendEmailAction(payload: EmailPayload) {
     return { success: true, data };
   }
 
+  const slot = `${bookingDate}_${bookingTime}`;
+
   if (type === 'booking-rescheduled') {
+    // The move count as well as the slot, so moving back to an earlier slot still notifies.
+    const occurrence = `${slot}_${bookingData.rescheduleHistory?.length ?? 0}`;
     const plainText = `Session Rescheduled\nHi ${safePatientName},\nYour session with ${safeTherapistName} has been rescheduled to ${safeDate} at ${safeTime}.\n- The Saarthi Team`.trim();
 
     const promises: Promise<unknown>[] = [
@@ -563,7 +577,7 @@ export async function sendEmailAction(payload: EmailPayload) {
         subject: 'Your session has been rescheduled',
         html: generateBookingRescheduledEmail(emailData, safeOriginalDate || '', safeOriginalTime || ''),
         text: plainText,
-      }, bookingId, 'booking-rescheduled-patient')
+      }, bookingId, 'booking-rescheduled-patient', emailDocId(bookingId, 'booking-rescheduled-patient', occurrence))
     ];
 
     if (therapistEmail) {
@@ -574,7 +588,7 @@ export async function sendEmailAction(payload: EmailPayload) {
         subject: 'A Session Has Been Rescheduled',
         html: generateTherapistNotificationEmail(emailData, 'rescheduled', safeOriginalDate, safeOriginalTime),
         text: therapistPlainText,
-      }, bookingId, 'booking-rescheduled-therapist'));
+      }, bookingId, 'booking-rescheduled-therapist', emailDocId(bookingId, 'booking-rescheduled-therapist', occurrence)));
     }
 
     const results = await Promise.all(promises);
@@ -645,7 +659,7 @@ export async function sendEmailAction(payload: EmailPayload) {
       subject: `Reminder: Your therapy session with ${safeTherapistName} is in 30 minutes`,
       html: generateSessionReminderStudentEmail(reminderData),
       text: studentPlainText,
-    }, bookingId, 'session-reminder-student');
+    }, bookingId, 'session-reminder-student', emailDocId(bookingId, 'session-reminder-student', slot));
 
     let therapistPromise: Promise<unknown> | null = null;
     if (therapistEmail) {
@@ -656,7 +670,7 @@ export async function sendEmailAction(payload: EmailPayload) {
         subject: `Session Reminder: Appointment with ${safePatientName} in 30 minutes`,
         html: generateSessionReminderTherapistEmail(reminderData),
         text: therapistPlainText,
-      }, bookingId, 'session-reminder-therapist');
+      }, bookingId, 'session-reminder-therapist', emailDocId(bookingId, 'session-reminder-therapist', slot));
     } else {
       logger.warn('REMINDER', `Therapist ${effectiveTherapistId} has no email configured. Skipping therapist reminder email.`, { bookingId });
     }
