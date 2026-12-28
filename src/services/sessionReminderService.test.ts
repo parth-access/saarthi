@@ -456,4 +456,50 @@ describe('SessionReminderService (Phase 3A)', () => {
       expect(auditService.logEvent).toHaveBeenCalledWith('REMINDER_FAILED', expect.anything(), 'system', 'bk_no_meet');
     });
   });
+
+  describe('processDueReminders - backup scan', () => {
+    async function scan(overrides: Record<string, unknown>) {
+      const { date, time } = istTimeInMinutes(20); // reminder (T-30) is due
+      const booking = {
+        date,
+        time,
+        status: 'confirmed',
+        paymentStatus: 'paid',
+        meetingUrl: 'https://meet.google.com/saa-rthi-scan',
+        therapistId: 'th_1',
+        reminderSentAt: new Date(Date.now() - 86_400_000),
+        ...overrides
+      };
+      const bookings = adminDb.collection('bookings') as any;
+      bookings.get.mockResolvedValue({ docs: [{ id: 'bk_scan', data: () => booking }] });
+      bookings.doc('bk_scan').get.mockResolvedValue({ exists: true, data: () => booking });
+      return SessionReminderService.processDueReminders();
+    }
+
+    it('reminds for the new slot when an earlier slot was already reminded', async () => {
+      const { date, time } = istTimeInMinutes(20);
+      const res = await scan({ reminderStatus: 'PENDING', reminderSlotKey: `${date}_${time}` });
+
+      expect(res).toEqual({ processed: 1, sent: 1, skipped: 0, failed: 0 });
+      expect(sendEmailAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('reminds for the new slot even when the move never re-armed the reminder', async () => {
+      // e.g. the calendar update failed, so scheduleSessionReminder did not run.
+      const res = await scan({ reminderStatus: 'SENT', reminderSlotKey: '2026-01-01_10:00 AM' });
+
+      expect(res).toEqual({ processed: 1, sent: 1, skipped: 0, failed: 0 });
+      expect(sendEmailAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not remind again for a slot that was already reminded', async () => {
+      const { date, time } = istTimeInMinutes(20);
+      const current = await scan({ reminderStatus: 'SENT', reminderSlotKey: `${date}_${time}` });
+      const legacy = await scan({ reminderStatus: 'SENT' }); // sent before slot keys existed
+
+      expect(current.processed).toBe(0);
+      expect(legacy.processed).toBe(0);
+      expect(sendEmailAction).not.toHaveBeenCalled();
+    });
+  });
 });

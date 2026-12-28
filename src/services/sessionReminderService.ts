@@ -205,7 +205,7 @@ export class SessionReminderService {
       }
 
       // 2. Idempotency check: Already sent?
-      if (booking.reminderStatus === 'SENT' && !options?.force) {
+      if (this.sentForCurrentSlot(booking) && !options?.force) {
         logger.info('REMINDER', `Reminder for booking ${bookingId} was already sent. Skipping duplicate.`, { reminderSentAt: booking.reminderSentAt });
         return { success: true, alreadySent: true };
       }
@@ -322,6 +322,12 @@ export class SessionReminderService {
     }
   }
 
+  /** SENT for the slot the booking is in now. Rows from before slot keys count as current. */
+  private static sentForCurrentSlot(booking: Booking): boolean {
+    return booking.reminderStatus === 'SENT' &&
+      (!booking.reminderSlotKey || booking.reminderSlotKey === `${booking.date}_${booking.time}`);
+  }
+
   private static getMillis(val: unknown): number {
     if (!val) return 0;
     const v = val as { toMillis?: () => number; toDate?: () => Date; seconds?: number; nanoseconds?: number };
@@ -357,8 +363,9 @@ export class SessionReminderService {
       for (const doc of snapshot.docs) {
         const booking = doc.data() as Booking;
 
-        // Skip if reminder has already been successfully sent or skipped
-        if (booking.reminderStatus === 'SENT' || booking.reminderStatus === 'SKIPPED' || booking.reminderSentAt) {
+        // Skip if this slot's reminder was already sent or skipped. `reminderSentAt` is
+        // no guide here: it survives a reschedule.
+        if (this.sentForCurrentSlot(booking) || booking.reminderStatus === 'SKIPPED') {
           continue;
         }
 
