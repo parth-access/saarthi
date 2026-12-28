@@ -10,6 +10,7 @@ const mockPaymentsRefund = vi.fn();
 vi.mock('razorpay', () => {
   return {
     default: class MockRazorpay {
+      api = { rq: { defaults: {}, interceptors: { response: { use: () => {} } } } };
       orders = {
         create: vi.fn().mockImplementation((params: Record<string, unknown> & { amount: number; currency: string }) => {
           if (params.amount < 0) return Promise.reject(new Error('Invalid amount'));

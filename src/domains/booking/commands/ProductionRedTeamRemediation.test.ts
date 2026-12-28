@@ -36,6 +36,7 @@ const PAYMENT_ORDERS: Record<string, string> = {
 
 vi.mock('razorpay', () => ({
   default: class MockRazorpay {
+    api = { rq: { defaults: {}, interceptors: { response: { use: () => {} } } } };
     orders = {
       create: vi.fn().mockResolvedValue({ id: 'order_123' }),
     };

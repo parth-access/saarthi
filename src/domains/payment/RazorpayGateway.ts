@@ -2,7 +2,32 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { PaymentGateway, CreateOrderParams, OrderDetails, RazorpayOrderInfo, PaymentRefundState, RefundResult } from './PaymentGateway';
 import { config } from '@/shared/config';
+import { RAZORPAY_TIMEOUT_MS } from '@/shared/constants/outboundTimeouts';
 import { timingSafeEqualStrings } from '@/shared/utils/timingSafeEqual';
+
+/** The axios instance inside the Razorpay SDK, which exposes no timeout option of its own. */
+interface RazorpayHttpClient {
+  defaults: { baseURL?: string; timeout?: number };
+  interceptors: { response: { use(onOk: undefined, onError: (error: unknown) => unknown): void } };
+}
+
+/**
+ * The SDK reads `error.response.status` on every failure, so a timeout or a
+ * dropped connection would surface as an unrelated TypeError. Throwing from
+ * `response` puts the real reason in our logs and refund records instead.
+ */
+function explainMissingResponse(error: unknown): never {
+  const failure = error as { response?: unknown; code?: string; message?: string };
+  if (failure?.response) throw error;
+  const reason = failure?.code === 'ECONNABORTED'
+    ? `no answer within ${RAZORPAY_TIMEOUT_MS / 1000}s`
+    : failure?.message || 'network error';
+  throw {
+    get response(): never {
+      throw new Error(`Razorpay request failed: ${reason}`);
+    },
+  };
+}
 
 export class RazorpayGateway implements PaymentGateway {
   private getClient(): Razorpay {
@@ -18,12 +43,16 @@ export class RazorpayGateway implements PaymentGateway {
       key_secret
     });
 
+    const http = (client as unknown as { api: { rq: RazorpayHttpClient } }).api.rq;
+    http.defaults.timeout = RAZORPAY_TIMEOUT_MS;
+    http.interceptors.response.use(undefined, explainMissingResponse);
+
     // End-to-end tests send API calls to a local fake Razorpay. Honoured only
     // for test-mode keys outside production, so live payments always reach
     // api.razorpay.com.
     const apiHost = process.env.RAZORPAY_API_HOST;
     if (apiHost && key_id.startsWith('rzp_test_') && process.env.NODE_ENV !== 'production') {
-      (client as unknown as { api: { rq: { defaults: { baseURL: string } } } }).api.rq.defaults.baseURL = apiHost;
+      http.defaults.baseURL = apiHost;
     }
 
     return client;
