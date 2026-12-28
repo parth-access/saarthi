@@ -501,5 +501,54 @@ describe('SessionReminderService (Phase 3A)', () => {
       expect(legacy.processed).toBe(0);
       expect(sendEmailAction).not.toHaveBeenCalled();
     });
+
+    /** Scans `rows` with the query's filters and limit applied, as Firestore would. */
+    async function scanRows(rows: Array<Record<string, unknown>>, due: Record<string, unknown>) {
+      let matched = [...rows, due];
+      const query = {
+        where(field: string, op: string, value: any) {
+          if (op !== '==' && op !== 'in') throw new Error(`unexpected operator ${op}`);
+          matched = matched.filter((r) => (op === 'in' ? value.includes(r[field]) : r[field] === value));
+          return query;
+        },
+        limit(n: number) {
+          matched = matched.slice(0, n);
+          return query;
+        },
+        get: async () => ({ docs: matched.map((r) => ({ id: r.id, data: () => r })) })
+      };
+      (adminDb.collection('bookings').doc as any)().get.mockResolvedValue({ exists: true, data: () => due });
+      vi.mocked(adminDb.collection).mockImplementationOnce(() => query as any);
+      return SessionReminderService.processDueReminders();
+    }
+
+    const row = (id: string, slot: { date: string; time: string }) => ({
+      id,
+      ...slot,
+      status: 'confirmed',
+      paymentStatus: 'paid',
+      meetingUrl: 'https://meet.google.com/saa-rthi-scan',
+      therapistId: 'th_1'
+    });
+
+    it('finds the due session however many other confirmed bookings come first', async () => {
+      const others = Array.from({ length: 60 }, (_, i) =>
+        row(`bk_other_${i}`, istTimeInMinutes(i % 2 ? 5 * 24 * 60 : 10 * 60))
+      );
+      const res = await scanRows(others, row('bk_due', istTimeInMinutes(20)));
+
+      expect(res).toEqual({ processed: 1, sent: 1, skipped: 0, failed: 0 });
+      expect(sendEmailAction).toHaveBeenCalledWith(expect.objectContaining({ bookingId: 'bk_due' }));
+    });
+
+    it('finds a session just after midnight IST when the reminder is due the evening before', async () => {
+      vi.useFakeTimers({ now: new Date('2026-09-14T23:45:00+05:30'), toFake: ['Date'] });
+      try {
+        const res = await scanRows([], row('bk_midnight', { date: '2026-09-15', time: '12:05 AM' }));
+        expect(res).toEqual({ processed: 1, sent: 1, skipped: 0, failed: 0 });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

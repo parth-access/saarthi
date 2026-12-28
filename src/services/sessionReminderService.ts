@@ -5,6 +5,7 @@ import { auditService } from '@/domains/audit/AuditService';
 import { OutboxService, generateDeterministicEventId } from '@/shared/events/outbox';
 import { sendEmailAction } from '@/app/api/email/emailSender';
 import { parseSessionTimeIST } from './googleCalendarService';
+import { getIstNow } from '@/shared/scheduling/slots';
 import { Booking } from '@/types';
 
 export interface ReminderCalculation {
@@ -342,7 +343,7 @@ export class SessionReminderService {
   /**
    * Scans and processes all confirmed bookings that are currently due for their 30-minute reminder.
    */
-  static async processDueReminders(limit: number = 20): Promise<{ processed: number; sent: number; skipped: number; failed: number }> {
+  static async processDueReminders(): Promise<{ processed: number; sent: number; skipped: number; failed: number }> {
     if (!adminDb) {
       return { processed: 0, sent: 0, skipped: 0, failed: 0 };
     }
@@ -354,10 +355,14 @@ export class SessionReminderService {
 
     try {
       const now = Date.now();
+      // A due session starts within 30 minutes, so it is on today's IST date, or on
+      // tomorrow's when that window crosses midnight. No limit: the query has no
+      // useful order, so a limit could leave out the one session that is due.
+      const dates = [...new Set([now, now + 30 * 60 * 1000].map((ms) => getIstNow(new Date(ms)).date))];
       const snapshot = await adminDb.collection('bookings')
         .where('status', '==', 'confirmed')
         .where('paymentStatus', '==', 'paid')
-        .limit(limit)
+        .where('date', 'in', dates)
         .get();
 
       for (const doc of snapshot.docs) {

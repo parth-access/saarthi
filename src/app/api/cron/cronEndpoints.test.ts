@@ -130,7 +130,7 @@ describe('Cron Endpoints Authentication & Execution', () => {
       const body = await res.json();
       expect(body.success).toBe(true);
       expect(body.sent).toBe(2);
-      expect(SessionReminderService.processDueReminders).toHaveBeenCalledWith(25);
+      expect(SessionReminderService.processDueReminders).toHaveBeenCalledTimes(1);
     });
   });
 

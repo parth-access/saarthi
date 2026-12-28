@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   }
 
   try {
-    const result = await SessionReminderService.processDueReminders(25);
+    const result = await SessionReminderService.processDueReminders();
     logger.info('REMINDER', 'Periodic session reminders check completed', result);
     return NextResponse.json({
       success: true,
