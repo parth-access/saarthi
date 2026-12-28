@@ -5,6 +5,16 @@ import type { Transaction } from 'firebase-admin/firestore';
 import type { ArraySafeTimestamp } from '@/types';
 import { OutboxService, generateDeterministicEventId } from '@/shared/events/outbox';
 
+/**
+ * Outbox event id for a booking's latest reschedule; call it after the move.
+ * The move count keeps a return to an earlier slot (A→B→C→B) from reusing that
+ * slot's id, which the insert-only outbox write would reject.
+ */
+export function rescheduledEventId(booking: Booking): string {
+  const moveCount = booking.rescheduleHistory?.length ?? 0;
+  return generateDeterministicEventId('booking', booking.id, 'rescheduled', `${booking.date}_${booking.time}_${moveCount}`);
+}
+
 export class BookingDomainService {
   constructor(private readonly bookingRepository: BookingRepository) {}
 
@@ -390,8 +400,7 @@ export class BookingDomainService {
    * array, and Firestore rejects sentinels anywhere inside an array; the type makes
    * that a compile error instead of a transaction-aborting runtime failure.
    *
-   * Note: The deterministic eventId includes `${newDate}_${newTime}` so rescheduling
-   * to the same target slot is idempotent while distinct reschedule operations are unique.
+   * Each move records exactly one event, identified by {@link rescheduledEventId}.
    */
   async rescheduleBooking(
     booking: Booking,
@@ -407,13 +416,14 @@ export class BookingDomainService {
     const previousOriginalTime = booking.originalTime;
     const previousUtcDateTime = booking.utcDateTime;
     const previousRescheduledAt = booking.rescheduledAt;
+    const previousRescheduleHistory = booking.rescheduleHistory;
 
     booking.reschedule(newDate, newTime, rescheduledAt, newUtcDateTime);
 
     try {
       await this.bookingRepository.save(booking, transaction);
 
-      const eventId = generateDeterministicEventId('booking', booking.id, 'rescheduled', `${newDate}_${newTime}`);
+      const eventId = rescheduledEventId(booking);
       const outboxPayload = {
         id: eventId,
         name: 'BookingRescheduled',
@@ -445,6 +455,7 @@ export class BookingDomainService {
       booking.originalTime = previousOriginalTime;
       booking.utcDateTime = previousUtcDateTime;
       booking.rescheduledAt = previousRescheduledAt;
+      booking.rescheduleHistory = previousRescheduleHistory;
       throw err;
     }
   }

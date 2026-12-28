@@ -203,13 +203,28 @@ describe('BookingDomainService', () => {
     expect(booking.rescheduleHistory).toHaveLength(1);
     expect('reason' in booking.rescheduleHistory![0]).toBe(false);
     expect(mockRepository.save).toHaveBeenCalledWith(booking, undefined);
-    // The target slot is part of the event id, so re-issuing the SAME reschedule is
-    // idempotent while a genuinely different reschedule gets its own event.
+    // Slot plus move count, so a later return to this slot gets its own event.
     expect(OutboxService.recordEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: 'outbox_booking_bk_1_rescheduled_2026-07-21_11-00',
+        id: 'outbox_booking_bk_1_rescheduled_2026-07-21_11-00_1',
         name: 'BookingRescheduled',
       })
     );
+  });
+
+  it('restores every rescheduled field, history included, when the save fails', async () => {
+    const earlier = { previousDate: '2026-07-19', previousTime: '09:00', newDate: '2026-07-20', newTime: '10:00', rescheduledAt: new Date() };
+    for (const rescheduleHistory of [undefined, [earlier]]) {
+      const booking = new Booking({ id: 'bk_1', status: 'confirmed', date: '2026-07-20', time: '10:00', rescheduleHistory });
+      const before = { ...booking, rescheduleHistory: rescheduleHistory && [...rescheduleHistory] };
+      vi.mocked(mockRepository.save).mockRejectedValueOnce(new Error('save failed'));
+
+      await expect(
+        service.rescheduleBooking(booking, '2026-07-21', '11:00', new Date(), '2026-07-21T11:00:00.000Z')
+      ).rejects.toThrow('save failed');
+
+      expect({ ...booking }).toEqual(before);
+      expect(OutboxService.recordEvent).not.toHaveBeenCalled();
+    }
   });
 });

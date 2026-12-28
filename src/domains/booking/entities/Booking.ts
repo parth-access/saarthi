@@ -224,10 +224,6 @@ export class Booking {
 
     const rescheduledAtSafe = toArraySafeTimestamp(rescheduledAt) as ArraySafeTimestamp;
 
-    // Append to reschedule audit history
-    if (!this.rescheduleHistory) {
-      this.rescheduleHistory = [];
-    }
     const historyRecord: RescheduleRecord = {
       previousDate: this.date,
       previousTime: this.time,
@@ -244,7 +240,8 @@ export class Booking {
     if (reason) {
       historyRecord.reason = reason;
     }
-    this.rescheduleHistory.push(historyRecord);
+    // A new array, not a push, so a caller can roll back by restoring the old one.
+    this.rescheduleHistory = [...(this.rescheduleHistory ?? []), historyRecord];
 
     this.date = newDate;
     this.time = newTime;

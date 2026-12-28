@@ -3,9 +3,9 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { Booking } from '../entities/Booking';
 import { firestoreBookingRepository } from '../repository/FirestoreBookingRepository';
 import { BookingRepository } from '../repository/BookingRepository';
-import { BookingDomainService } from '../services/BookingDomainService';
+import { BookingDomainService, rescheduledEventId } from '../services/BookingDomainService';
 import { SlotReservationService, SlotSwapPlan } from '../services/SlotReservationService';
-import { OutboxProcessor, generateDeterministicEventId } from '@/shared/events/outbox';
+import { OutboxProcessor } from '@/shared/events/outbox';
 import { istToUtcIsoString } from '@/shared/utils/dateTime';
 import { slotStartEpochMs, slotTemporalReason } from '@/shared/scheduling/slots';
 import { BOOKING_WINDOW_DAYS } from '@/shared/constants';
@@ -75,13 +75,7 @@ export class RescheduleBookingCommandHandler {
       write: (writer, plan) => this.applyPlan(writer, plan, command, utcDateTime || undefined),
     });
 
-    const outboxEventId = generateDeterministicEventId(
-      'booking',
-      command.bookingId,
-      'rescheduled',
-      `${command.newDate}_${command.newTime}`
-    );
-    OutboxProcessor.processEvent(outboxEventId).catch((err) => {
+    OutboxProcessor.processEvent(rescheduledEventId(bookingData)).catch((err) => {
       console.error('[RescheduleBookingCommandHandler] Async outbox processing error:', err);
     });
 
