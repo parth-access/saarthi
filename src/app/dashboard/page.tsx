@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionMinutes, sessionTitle } from '@/shared/booking/sessionOffers';
 import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -19,7 +20,7 @@ import { useSharedDashboardData } from "@/components/dashboard/DashboardDataCont
 import { CancelModal, RescheduleModal, SessionDetailsModal, SupportModal, useOpenedOnce } from "@/components/dashboard/lazyModals";
 import { useJoinSession } from "@/hooks/useJoinSession";
 import {
-  formatSessionDate, formatSessionTimeRange, formatDayBadge, SESSION_DURATION_LABEL, isClientReschedulable
+  formatSessionDate, formatSessionTimeRange, formatDayBadge, durationLabel, isClientReschedulable
 } from "@/lib/sessionDisplay";
 
 interface UserProfile { name?: string; phone?: string; bio?: string; }
@@ -76,7 +77,7 @@ function CompactSessionCard({ session, therapist, onOpen, onJoin, joining }: Com
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-[10px] uppercase tracking-widest text-accent font-bold font-sans truncate">
-            {session.sessionType || "1:1"} · {formatSessionTimeRange(session.time)}
+            {session.sessionType || "1:1"} · {formatSessionTimeRange(session.time, sessionMinutes(session))}
           </span>
         </div>
         <h4 className="font-medium text-primary truncate">{therapist?.name || "Assigned Therapist"}</h4>
@@ -276,7 +277,7 @@ function Dashboard() {
                     )}
                     <div className="min-w-0">
                       <p className="text-[10px] uppercase tracking-widest text-accent font-bold font-sans mb-0.5">
-                        {heroSession.sessionType || "1:1"} Session
+                        {heroSession.sessionType ? sessionTitle(heroSession.sessionType) : "1:1 Session"}
                       </p>
                       <h2 className="text-xl font-serif text-primary truncate">{heroTherapist?.name || "Assigned Therapist"}</h2>
                       <p className="text-sm text-primary/60 font-sans truncate">{heroTherapist?.specialization || "Therapist"}</p>
@@ -292,8 +293,8 @@ function Dashboard() {
                     </div>
                     <div className="rounded-2xl bg-background/50 border border-primary/5 p-4">
                       <Clock className="w-4 h-4 text-accent mb-2" />
-                      <p className="text-[10px] uppercase tracking-wider text-primary/40 font-sans mb-0.5">Time · {SESSION_DURATION_LABEL}</p>
-                      <p className="text-sm font-medium text-primary font-sans">{formatSessionTimeRange(heroSession.time)}</p>
+                      <p className="text-[10px] uppercase tracking-wider text-primary/40 font-sans mb-0.5">Time · {durationLabel(heroSession)}</p>
+                      <p className="text-sm font-medium text-primary font-sans">{formatSessionTimeRange(heroSession.time, sessionMinutes(heroSession))}</p>
                     </div>
                     <div className="rounded-2xl bg-background/50 border border-primary/5 p-4">
                       <Video className="w-4 h-4 text-accent mb-2" />
@@ -378,7 +379,7 @@ function Dashboard() {
                   </div>
                   <h2 className="text-2xl font-serif text-primary mb-2">No sessions scheduled yet</h2>
                   <p className="text-sm text-primary/60 font-sans max-w-md mx-auto mb-6">
-                    When you&apos;re ready, choose a time that suits you. Your next {SESSION_DURATION_LABEL.toLowerCase()} session
+                    When you&apos;re ready, choose a time that suits you. Your next session
                     will appear right here with everything you need to join.
                   </p>
                   <Link
@@ -456,7 +457,7 @@ function Dashboard() {
                 <Sparkles className="w-5 h-5 text-accent mb-3" />
                 <h3 className="text-lg font-serif mb-1.5">Make space for yourself</h3>
                 <p className="text-sm text-white/70 font-sans mb-5">
-                  Book a {SESSION_DURATION_LABEL.toLowerCase()} session with a therapist who fits you.
+                  Book a session with a therapist who fits you.
                 </p>
                 <Link
                   href="/book"

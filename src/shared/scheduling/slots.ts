@@ -26,17 +26,19 @@
  * booking commands use.
  *
  * SESSION LENGTH and CADENCE:
- * Saarthi sessions are 45 minutes long and the therapist slot rules generate
+ * A standard Saarthi session is 45 minutes and the therapist slot rules generate
  * the matching 45-minute cadence (`slotDuration: 45, cooldownGap: 0`), so a
  * session occupies exactly its start slot: 09:00–09:45, then 09:45–10:30, and
  * so on. `SESSION_DURATION_MINUTES` (45, in `@/shared/constants`) is the
  * *displayed* and *calendar* length; the cadence comes from each therapist's
  * Firestore rule. Do not make one drift from the other: a session longer than
- * the cadence would overlap the next booked start.
+ * the cadence would overlap the next booked start. A 90-minute session therefore
+ * reserves every slot it runs into (`slotTimesForSession`).
  */
 
 import { istToUtcIsoString } from '@/shared/utils/dateTime';
-import { BOOKING_WINDOW_DAYS } from '@/shared/constants';
+import { BOOKING_WINDOW_DAYS, SESSION_DURATION_MINUTES } from '@/shared/constants';
+import type { TherapistAvailabilityRule, TherapistOverride } from '@/types';
 
 export interface AvailabilityBreak {
   startTime: string;
@@ -105,6 +107,64 @@ export function generateTimeSlots(
   }
 
   return slots;
+}
+
+/** How long a slot lasts and the gap before the next one can start. */
+export interface SlotShape {
+  durationMin: number;
+  cooldownMin: number;
+}
+
+/** A therapist's start times on one day, in order. */
+export type DaySlots = Map<string, SlotShape>;
+
+/** The bookable start times for `date`: its `available` override, else the weekday's rules. */
+export function generateDaySlots(
+  date: string,
+  rules: readonly TherapistAvailabilityRule[],
+  dateOverride?: TherapistOverride
+): DaySlots {
+  const [year, month, day] = date.split('-').map(Number);
+  // UTC, so the server's own timezone cannot shift the calendar date's weekday.
+  const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+
+  if (dateOverride?.type === 'blocked') return new Map();
+  const windows =
+    dateOverride?.type === 'available' && dateOverride.startTime && dateOverride.endTime
+      ? [{ ...dateOverride, startTime: dateOverride.startTime, endTime: dateOverride.endTime, slotDuration: dateOverride.slotDuration || 60 }]
+      : rules.filter((r) => r.dayOfWeek === dayOfWeek && r.isActive !== false);
+
+  const found: DaySlots = new Map();
+  for (const w of windows) {
+    const cooldownMin = w.cooldownGap !== undefined ? w.cooldownGap : 0;
+    for (const time of generateTimeSlots(w.startTime, w.endTime, w.slotDuration, cooldownMin, w.breaks || [])) {
+      if (!found.has(time)) found.set(time, { durationMin: Number(w.slotDuration), cooldownMin: Number(cooldownMin) || 0 });
+    }
+  }
+  return new Map([...found].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * Every slot start a session beginning at `time` fills, or null when it does not
+ * fit: `time` is not a start, or a longer session would run into a break or past
+ * the end of the day. A session of standard length or less always fills one slot.
+ */
+export function slotTimesForSession(daySlots: DaySlots, time: string, minutes: number): string[] | null {
+  let shape = daySlots.get(time);
+  if (!shape) return null;
+  const times = [time];
+  if (minutes <= SESSION_DURATION_MINUTES) return times;
+
+  const endsAt = timeToMinutes(time) + minutes;
+  let start = timeToMinutes(time);
+  while (start + shape.durationMin < endsAt) {
+    start += shape.durationMin + shape.cooldownMin;
+    const next = minutesToTime(start);
+    shape = daySlots.get(next);
+    if (!shape) return null;
+    times.push(next);
+  }
+  return times;
 }
 
 export interface IstNow {

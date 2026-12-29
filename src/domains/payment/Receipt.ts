@@ -1,3 +1,4 @@
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import type { Booking } from '@/domains/booking/entities/Booking';
 import type { Payment } from './Payment';
 import { toStandardDate } from '@/shared/utils/dateTime';
@@ -35,6 +36,7 @@ export interface Receipt {
   sessionDate: string;
   /** IST start time of the session, `HH:MM`. */
   sessionTime: string;
+  sessionMinutes: number;
   /** Rupees, not paise — the unit `calculateBookingPrice` and Razorpay orders use. */
   amount: number;
   currency: string;
@@ -59,7 +61,9 @@ const PAID_STATES = new Set(['paid', 'success', 'refunded']);
  * "payment received" for one would be a fabrication, so those are excluded from
  * the list and 404 on the PDF route.
  */
-export function isReceiptable(booking: Pick<Booking, 'paymentStatus'>): boolean {
+export function isReceiptable(booking: Pick<Booking, 'paymentStatus' | 'paymentAmount' | 'razorpayPaymentId'>): boolean {
+  // A free discovery call is settled without money changing hands.
+  if (booking.paymentAmount === 0 && !booking.razorpayPaymentId) return false;
   return !!booking.paymentStatus && PAID_STATES.has(booking.paymentStatus);
 }
 
@@ -146,6 +150,7 @@ export function buildReceipt(
     sessionMode: booking.sessionMode === 'in_person' ? 'in_person' : 'online',
     sessionDate: firstNonEmpty(booking.date) ?? '',
     sessionTime: firstNonEmpty(booking.time) ?? '',
+    sessionMinutes: sessionMinutes(booking),
     amount: amount ?? 0,
     currency: firstNonEmpty(booking.paymentCurrency, payment?.currency) ?? 'INR',
     status: isRefunded ? 'refunded' : isPartial ? 'partially_refunded' : 'paid',

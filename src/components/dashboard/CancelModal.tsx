@@ -1,3 +1,4 @@
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, AlertCircle, ShieldCheck, Info } from 'lucide-react';
@@ -40,7 +41,7 @@ export function CancelModal({ isOpen, onClose, session, onCancelled }: CancelMod
     }
   }, [isOpen]);
 
-  const isPaid = session?.paymentStatus === 'paid';
+  const isPaid = session?.paymentStatus === 'paid' && session.paymentAmount !== 0;
 
   const refundPercent = useMemo(() => {
     if (!session || !isPaid) return 0;
@@ -103,7 +104,7 @@ export function CancelModal({ isOpen, onClose, session, onCancelled }: CancelMod
                 <div>
                   <h3 id="cancel-title" className="text-xl font-serif text-primary">Cancel Session</h3>
                   <p className="text-xs text-primary/60 font-sans mt-1">
-                    {session.date} · {formatSessionTimeRange(session.time)}
+                    {session.date} · {formatSessionTimeRange(session.time, sessionMinutes(session))}
                   </p>
                 </div>
                 <button

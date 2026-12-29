@@ -39,6 +39,7 @@ function receipt(overrides: Partial<Receipt> = {}): Receipt {
     sessionMode: 'online',
     sessionDate: '2026-09-10',
     sessionTime: '09:00',
+    sessionMinutes: 45,
     amount: 1500,
     currency: 'INR',
     status: 'paid',

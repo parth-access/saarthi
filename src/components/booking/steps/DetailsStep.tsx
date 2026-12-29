@@ -5,24 +5,26 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { motion, useReducedMotion } from "framer-motion"
 import { bookingFormSchema, BookingFormData as FormData } from "../../../core/validations/booking.schema"
-import { MAX_CLIENT_AGE, MIN_CLIENT_AGE, SESSION_DURATION_MINUTES } from "@/shared/constants"
+import { sessionTitle } from "@/shared/booking/sessionOffers"
+import { MAX_CLIENT_AGE, MIN_CLIENT_AGE } from "@/shared/constants"
 import { ChevronLeft, ChevronRight, ChevronDown, Lock, Sparkles, CheckCircle2 } from "lucide-react"
 import NextLink from "next/link"
 import { Button } from "../../ui/Button"
 import { Input } from "../../ui/Input"
 import { Textarea } from "../../ui/Textarea"
 import { cn } from "../../../lib/utils"
-import { DIAL_CODES, DEFAULT_DIAL_CODE, composePhone, SESSION_PRICE_DISPLAY } from "../bookingUi"
+import { DIAL_CODES, DEFAULT_DIAL_CODE, composePhone } from "../bookingUi"
 
 const formSchema = bookingFormSchema;
 
 interface Props {
   initialData: Partial<FormData>;
-  sessionType?: string;
+  sessionType: string;
+  minutes: number;
   onNext: (data: FormData) => void;
   onBack: () => void;
-  /** Price for the chosen therapist; defaults to the platform price. */
-  priceLabel?: string;
+  /** Price of the chosen session with the chosen therapist. */
+  priceLabel: string;
 }
 
 /** Longest dial code is 4 chars ("+971"); keeps the composed value within the schema's 20-char max. */
@@ -65,7 +67,7 @@ function FieldTick({ show, className }: { show: boolean; className?: string }) {
   );
 }
 
-export const DetailsStep = ({ initialData, sessionType = "Individual", onNext, onBack, priceLabel = SESSION_PRICE_DISPLAY }: Props) => {
+export const DetailsStep = ({ initialData, sessionType, minutes, onNext, onBack, priceLabel }: Props) => {
   const {
     register,
     handleSubmit,
@@ -109,11 +111,11 @@ export const DetailsStep = ({ initialData, sessionType = "Individual", onNext, o
         <div className="flex items-center justify-center pt-1">
           <div className="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-primary/5 px-4 py-1.5 text-xs font-medium text-primary">
             <Sparkles className="h-3.5 w-3.5 text-accent" />
-            <span>{sessionType} Therapy Session</span>
+            <span>{sessionTitle(sessionType)}</span>
             <span className="text-primary/30">·</span>
             <span className="font-semibold tabular-nums">{priceLabel}</span>
             <span className="text-primary/30">·</span>
-            <span className="text-muted-foreground">{SESSION_DURATION_MINUTES} Minutes</span>
+            <span className="text-muted-foreground">{minutes} Minutes</span>
           </div>
         </div>
       </div>

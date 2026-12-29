@@ -1,5 +1,4 @@
 import { PdfPage, buildPdf, hexColor, PAGE_WIDTH, PAGE_HEIGHT, sanitizeForPdf } from './pdfDocument';
-import { SESSION_DURATION_MINUTES } from '@/shared/constants';
 import { formatSessionTimeRange } from '@/lib/sessionDisplay';
 import type { Receipt } from '@/domains/payment/Receipt';
 
@@ -172,8 +171,8 @@ export function renderReceiptPdf(receipt: Receipt, options: ReceiptPdfOptions = 
   y = row(page, 'Session type', receipt.sessionType, y);
   y = row(page, 'Mode', MODE_LABEL[receipt.sessionMode], y);
   y = row(page, 'Date', formatSessionDay(receipt.sessionDate), y);
-  y = row(page, 'Time', `${formatSessionTimeRange(receipt.sessionTime)} IST`, y);
-  y = row(page, 'Duration', `${SESSION_DURATION_MINUTES} minutes`, y);
+  y = row(page, 'Time', `${formatSessionTimeRange(receipt.sessionTime, receipt.sessionMinutes)} IST`, y);
+  y = row(page, 'Duration', `${receipt.sessionMinutes} minutes`, y);
   y -= 13;
 
   y = sectionHeading(page, 'Payment', y);
@@ -187,7 +186,7 @@ export function renderReceiptPdf(receipt: Receipt, options: ReceiptPdfOptions = 
   // Amount block.
   page.line(LABEL_X, y + 6, CONTENT_RIGHT, HAIRLINE, 0.5);
   y -= 12;
-  page.text(`Therapy session (${SESSION_DURATION_MINUTES} minutes)`, LABEL_X, y, { size: 9.5, color: INK });
+  page.text(`Therapy session (${receipt.sessionMinutes} minutes)`, LABEL_X, y, { size: 9.5, color: INK });
   page.text(formatAmount(receipt.amount, receipt.currency), CONTENT_RIGHT, y, {
     size: 9.5,
     color: INK,

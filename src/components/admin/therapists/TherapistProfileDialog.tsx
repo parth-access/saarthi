@@ -131,7 +131,7 @@ export function TherapistProfileDialog({
     const sessionPrice = priceOrNull(values.sessionPrice);
     const inPersonPrice = priceOrNull(values.inPersonPrice);
     if (sessionPrice === 'invalid' || inPersonPrice === 'invalid') {
-      setError('Prices must be whole rupees, e.g. 1500.');
+      setError('Prices must be whole rupees, e.g. 1499.');
       return;
     }
     const payoutRaw = values.payoutPercent.trim();
@@ -265,15 +265,15 @@ export function TherapistProfileDialog({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className={label} htmlFor="tp-price">Online session price (₹)</label>
-            <input id="tp-price" inputMode="numeric" value={values.sessionPrice} onChange={set('sessionPrice')} className={field} placeholder="1500 (default)" />
+            <label className={label} htmlFor="tp-price">Online individual price (₹)</label>
+            <input id="tp-price" inputMode="numeric" value={values.sessionPrice} onChange={set('sessionPrice')} className={field} placeholder="1499 (default)" />
           </div>
           <div>
-            <label className={label} htmlFor="tp-price-ip">In-person price (₹)</label>
+            <label className={label} htmlFor="tp-price-ip">In-person individual price (₹)</label>
             <input id="tp-price-ip" inputMode="numeric" value={values.inPersonPrice} onChange={set('inPersonPrice')} className={field} placeholder="2000 (default)" />
           </div>
         </div>
-        <p className={hint}>Leave a price blank to use the platform default. Existing bookings keep the price they were made at.</p>
+        <p className={hint}>Leave a price blank to use the platform default. Other session types have one price for every therapist. Existing bookings keep the price they were made at.</p>
 
         <div>
           <label className={label} htmlFor="tp-payout">Therapist&apos;s payout share (%)</label>

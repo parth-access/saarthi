@@ -168,7 +168,7 @@ export default function TherapistProfilePage() {
           <p className="font-medium text-primary">Set by the practice</p>
           <dl className="space-y-1.5 text-muted-foreground">
             <div><dt className="inline font-medium text-primary/80">Name: </dt><dd className="inline">{t.name}</dd></div>
-            <div><dt className="inline font-medium text-primary/80">Session price: </dt><dd className="inline">{sessionPriceDisplayFor(t)}</dd></div>
+            <div><dt className="inline font-medium text-primary/80">Individual session price: </dt><dd className="inline">{sessionPriceDisplayFor(t)}</dd></div>
             {t.slug && (
               <div><dt className="inline font-medium text-primary/80">Booking link: </dt><dd className="inline break-all">/book?therapist={t.slug}</dd></div>
             )}

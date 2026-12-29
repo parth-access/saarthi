@@ -2,7 +2,8 @@ import { adminDb } from '@/lib/firebase/admin';
 import { DocumentReference, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from '@/shared/logger';
 import type { TxReader, TxWriter } from '@/shared/firestore/transactionPhases';
-import { generateTimeSlots } from '@/shared/scheduling/slots';
+import { generateDaySlots, slotTimesForSession } from '@/shared/scheduling/slots';
+import { SESSION_DURATION_MINUTES } from '@/shared/constants';
 import type { TherapistAvailabilityRule, TherapistOverride } from '@/types';
 import crypto from 'crypto';
 
@@ -22,6 +23,8 @@ export interface PinReleasePlan {
   slotRef: DocumentReference;
   /** True only when the pin exists AND belongs to this bookingId. */
   shouldRelease: boolean;
+  /** This booking's pins on the further slots a longer session fills. */
+  furtherPins: DocumentReference[];
   therapistId: string;
   date: string;
   time: string;
@@ -39,6 +42,8 @@ export interface SlotSwapPlan {
    * read phase instead.
    */
   clearExpiredTarget: boolean;
+  /** The further slots a longer session fills at its new time. */
+  furtherSlots: Array<{ ref: DocumentReference; time: string }>;
   therapistId: string;
   oldDate: string;
   oldTime: string;
@@ -72,7 +77,8 @@ export class SlotReservationService {
     therapistId: string,
     date: string,
     time: string,
-    bookingId: string
+    bookingId: string,
+    slotTimes: readonly string[] = [time]
   ): Promise<PinReleasePlan> {
     if (!adminDb) {
       throw new Error('Firestore adminDb is not initialized.');
@@ -82,7 +88,14 @@ export class SlotReservationService {
     const doc = await reader.get(slotRef);
     const shouldRelease = !!doc?.exists && (doc.data() || {}).bookingId === bookingId;
 
-    return { slotRef, shouldRelease, therapistId, date, time, bookingId };
+    const furtherPins: DocumentReference[] = [];
+    for (const furtherTime of slotTimes.filter((slot) => slot !== time)) {
+      const ref = adminDb.collection('locked_slots').doc(this.getSlotId(therapistId, date, furtherTime));
+      const pin = await reader.get(ref);
+      if (pin?.exists && pin.data()?.bookingId === bookingId) furtherPins.push(ref);
+    }
+
+    return { slotRef, shouldRelease, furtherPins, therapistId, date, time, bookingId };
   }
 
   /**
@@ -94,6 +107,7 @@ export class SlotReservationService {
     if (!adminDb) {
       throw new Error('Firestore adminDb is not initialized.');
     }
+    plan.furtherPins.forEach((ref) => writer.delete(ref));
     if (!plan.shouldRelease) return false;
 
     writer.delete(plan.slotRef);
@@ -128,14 +142,37 @@ export class SlotReservationService {
     time: string,
     t?: TxReader
   ): Promise<boolean> {
+    return (await this.readSessionSlotTimes(therapistId, date, time, SESSION_DURATION_MINUTES, t)) !== null;
+  }
+
+  /**
+   * The slot starts a session of `minutes` would fill, or null when the therapist's
+   * schedule has no room for it there. Like {@link isSlotInTherapistAvailability},
+   * this is CADENCE only: whether those slots are free is checked by the caller.
+   */
+  static async planSessionSlots(
+    therapistId: string,
+    date: string,
+    time: string,
+    minutes: number,
+    t?: TxReader
+  ): Promise<string[] | null> {
+    if (minutes <= SESSION_DURATION_MINUTES) {
+      return (await this.isSlotInTherapistAvailability(therapistId, date, time, t)) ? [time] : null;
+    }
+    return this.readSessionSlotTimes(therapistId, date, time, minutes, t);
+  }
+
+  private static async readSessionSlotTimes(
+    therapistId: string,
+    date: string,
+    time: string,
+    minutes: number,
+    t?: TxReader
+  ): Promise<string[] | null> {
     if (!adminDb) {
       throw new Error('Firestore adminDb is not initialized.');
     }
-
-    // Local-safe date parsing. Weekday is derived in UTC so the server's own
-    // timezone cannot shift the calendar date's day-of-week.
-    const [year, month, day] = date.split('-').map(Number);
-    const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 0 = Sunday, 1 = Monday ...
 
     const rulesRef = adminDb.collection('therapistAvailability').doc(therapistId).collection('recurringRules');
     const overridesRef = adminDb.collection('therapistAvailability').doc(therapistId).collection('overrides');
@@ -161,43 +198,11 @@ export class SlotReservationService {
     // here (OPEN) let create/reschedule land on slots the booking UI never
     // displays (phantom slots).
     if (rules.length === 0 && overrides.length === 0) {
-      return false;
+      return null;
     }
 
-    // Check overrides first
-    const dateOverride = overrides.find(o => o.date === date);
-
-    if (dateOverride?.type === 'blocked') {
-      return false;
-    }
-
-    let possibleSlots: string[] = [];
-
-    if (dateOverride?.type === 'available' && dateOverride.startTime && dateOverride.endTime) {
-      possibleSlots = generateTimeSlots(
-        dateOverride.startTime,
-        dateOverride.endTime,
-        dateOverride.slotDuration || 60,
-        dateOverride.cooldownGap !== undefined ? dateOverride.cooldownGap : 0,
-        dateOverride.breaks || []
-      );
-    } else {
-      const matchingRules = rules.filter(r => r.dayOfWeek === dayOfWeek && r.isActive !== false);
-      const slotSet = new Set<string>();
-      matchingRules.forEach(rule => {
-        const slots = generateTimeSlots(
-          rule.startTime,
-          rule.endTime,
-          rule.slotDuration,
-          rule.cooldownGap !== undefined ? rule.cooldownGap : 0,
-          rule.breaks || []
-        );
-        slots.forEach(s => slotSet.add(s));
-      });
-      possibleSlots = Array.from(slotSet).sort();
-    }
-
-    return possibleSlots.includes(time);
+    const daySlots = generateDaySlots(date, rules, overrides.find(o => o.date === date));
+    return slotTimesForSession(daySlots, time, minutes);
   }
 
   /**
@@ -217,40 +222,31 @@ export class SlotReservationService {
     oldTime: string,
     newDate: string,
     newTime: string,
-    bookingId: string
+    bookingId: string,
+    oldSlotTimes: readonly string[] = [oldTime],
+    newSlotTimes: readonly string[] = [newTime]
   ): Promise<SlotSwapPlan> {
     if (!adminDb) {
       throw new Error('Firestore adminDb is not initialized.');
     }
 
     const newSlotRef = adminDb.collection('locked_slots').doc(this.getSlotId(therapistId, newDate, newTime));
-    const newSlotDoc = await reader.get(newSlotRef);
+    const clearExpiredTarget = await this.assertSlotTakeable(reader, newSlotRef, bookingId);
 
-    let clearExpiredTarget = false;
-
-    if (newSlotDoc?.exists) {
-      const slotData = newSlotDoc.data()!;
-      const ownedByThisBooking = slotData?.bookingId === bookingId;
-
-      if (!ownedByThisBooking) {
-        const expiresAtDate = toDateOrNull(slotData?.expiresAt);
-        if (expiresAtDate && expiresAtDate < new Date()) {
-          // Stale hold from an abandoned checkout — reclaimable.
-          clearExpiredTarget = true;
-        } else if ('bookingId' in slotData) {
-          throw new Error('This new slot is already booked.');
-        } else {
-          throw new Error('This new slot is unavailable.');
-        }
-      }
+    const furtherSlots: SlotSwapPlan['furtherSlots'] = [];
+    for (const time of newSlotTimes.filter((slot) => slot !== newTime)) {
+      const ref = adminDb.collection('locked_slots').doc(this.getSlotId(therapistId, newDate, time));
+      await this.assertSlotTakeable(reader, ref, bookingId);
+      furtherSlots.push({ ref, time });
     }
 
-    const oldPin = await this.readPinReleasePlan(reader, therapistId, oldDate, oldTime, bookingId);
+    const oldPin = await this.readPinReleasePlan(reader, therapistId, oldDate, oldTime, bookingId, oldSlotTimes);
 
     return {
       oldPin,
       newSlotRef,
       clearExpiredTarget,
+      furtherSlots,
       therapistId,
       oldDate,
       oldTime,
@@ -258,6 +254,27 @@ export class SlotReservationService {
       newTime,
       bookingId,
     };
+  }
+
+  /**
+   * Throws when a slot belongs to someone else. Returns true when it carries only
+   * a stale hold from an abandoned checkout, which the caller may clear.
+   */
+  private static async assertSlotTakeable(
+    reader: TxReader,
+    slotRef: DocumentReference,
+    bookingId: string
+  ): Promise<boolean> {
+    const slotDoc = await reader.get(slotRef);
+    if (!slotDoc?.exists) return false;
+
+    const slotData = slotDoc.data()!;
+    if (slotData?.bookingId === bookingId) return false;
+
+    const expiresAtDate = toDateOrNull(slotData?.expiresAt);
+    if (expiresAtDate && expiresAtDate < new Date()) return true;
+    if ('bookingId' in slotData) throw new Error('This new slot is already booked.');
+    throw new Error('This new slot is unavailable.');
   }
 
   /**
@@ -290,33 +307,35 @@ export class SlotReservationService {
     this.applyPinRelease(writer, plan.oldPin);
 
     const isConfirmed = bookingContext?.status === 'confirmed' || bookingContext?.paymentStatus === 'paid';
+    const targets = [{ ref: newSlotRef, time: newTime }, ...plan.furtherSlots];
     if (isConfirmed) {
-      writer.set(newSlotRef, {
+      targets.forEach(({ ref, time }) => writer.set(ref, {
         therapistId,
         date: newDate,
-        time: newTime,
+        time,
         bookingId,
         userId: bookingContext?.userId || 'system',
         status: 'booked',
         isPermanent: true,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
-      });
+      }));
     } else {
       const holdExpiresAt = toDateOrNull(bookingContext?.holdExpiresAt) ?? new Date(Date.now() + 10 * 60 * 1000);
+      const lockId = bookingContext?.lockId || crypto.randomUUID();
 
-      writer.set(newSlotRef, {
+      targets.forEach(({ ref, time }) => writer.set(ref, {
         therapistId,
         date: newDate,
-        time: newTime,
+        time,
         bookingId,
         userId: bookingContext?.userId || 'system',
-        lockId: bookingContext?.lockId || crypto.randomUUID(),
+        lockId,
         status: 'held',
         expiresAt: Timestamp.fromDate(holdExpiresAt),
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
-      });
+      }));
     }
 
     const auditRef = adminDb.collection('audit_logs').doc();
@@ -343,7 +362,8 @@ export class SlotReservationService {
     time: string,
     userId: string,
     durationMinutes: number = 10,
-    customLockId?: string
+    customLockId?: string,
+    slotTimes: readonly string[] = [time]
   ): Promise<LockResult> {
     if (!adminDb) {
       throw new Error('Firestore adminDb is not initialized.');
@@ -352,25 +372,28 @@ export class SlotReservationService {
     const slotId = this.getSlotId(therapistId, date, time);
     const slotRef = adminDb.collection('locked_slots').doc(slotId);
 
+    const slots = [
+      { ref: slotRef, time },
+      ...slotTimes.filter((slot) => slot !== time).map((slot) => ({
+        ref: adminDb.collection('locked_slots').doc(this.getSlotId(therapistId, date, slot)),
+        time: slot,
+      })),
+    ];
+    // Kept on the first hold so releasing it can find the others.
+    const furtherSlots = slots.length > 1 ? { slotTimes: slots.map((slot) => slot.time) } : {};
+
     try {
       return await adminDb.runTransaction(async (t) => {
-        const doc = await t.get(slotRef);
         const now = new Date();
         const expiresAt = new Date(now.getTime() + durationMinutes * 60000);
-        const lockId = customLockId || crypto.randomUUID();
+        let lockId = customLockId || crypto.randomUUID();
 
-        if (doc.exists) {
+        // All reads first: nothing is held unless every slot can be.
+        const alreadyOurs = new Set<string>();
+        for (const slot of slots) {
+          const doc = await t.get(slot.ref);
+          if (!doc.exists) continue;
           const data = doc.data() || {};
-          let isExpired = false;
-
-          if (data.expiresAt) {
-            const expiresDate = typeof data.expiresAt.toDate === 'function' 
-              ? data.expiresAt.toDate() 
-              : new Date(data.expiresAt);
-            if (expiresDate < now) {
-              isExpired = true;
-            }
-          }
 
           if (data.bookingId || data.status === 'booked' || data.isPermanent) {
             return {
@@ -379,33 +402,44 @@ export class SlotReservationService {
             };
           }
 
-          if (!isExpired) {
-            if ((userId && data.userId === userId) || (customLockId && data.lockId === customLockId)) {
-              const activeLockId = data.lockId || customLockId || lockId;
-              t.update(slotRef, {
-                expiresAt: Timestamp.fromDate(expiresAt),
-                updatedAt: FieldValue.serverTimestamp(),
-              });
-              return { success: true, lockId: activeLockId, expiresAt };
-            } else {
-              return {
-                success: false,
-                error: 'Slot is currently reserved by another user',
-              };
-            }
+          const expiresDate = toDateOrNull(data.expiresAt);
+          if (expiresDate && expiresDate < now) continue;
+
+          if ((userId && data.userId === userId) || (customLockId && data.lockId === customLockId)) {
+            if (slot.time === time) lockId = data.lockId || lockId;
+            alreadyOurs.add(slot.time);
+          } else {
+            return {
+              success: false,
+              error: 'Slot is currently reserved by another user',
+            };
           }
         }
 
-        t.set(slotRef, {
-          lockId,
-          therapistId,
-          date,
-          time,
-          userId,
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-          expiresAt: Timestamp.fromDate(expiresAt),
-        });
+        for (const slot of slots) {
+          const further = slot.time === time ? furtherSlots : {};
+          if (alreadyOurs.has(slot.time)) {
+            t.update(slot.ref, {
+              ...further,
+              lockId,
+              expiresAt: Timestamp.fromDate(expiresAt),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          } else {
+            t.set(slot.ref, {
+              ...further,
+              lockId,
+              therapistId,
+              date,
+              time: slot.time,
+              userId,
+              createdAt: FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
+              expiresAt: Timestamp.fromDate(expiresAt),
+            });
+          }
+        }
+        if (alreadyOurs.has(time)) return { success: true, lockId, expiresAt };
 
         const auditRef = adminDb.collection('audit_logs').doc();
         t.set(auditRef, {
@@ -474,8 +508,16 @@ export class SlotReservationService {
           return false;
         }
 
+        const furtherTimes = Array.isArray(data.slotTimes) ? data.slotTimes.filter((slot: string) => slot !== time) : [];
+        const furtherHolds: DocumentReference[] = [];
+        for (const slot of furtherTimes) {
+          const ref = adminDb.collection('locked_slots').doc(this.getSlotId(therapistId, date, slot));
+          const hold = (await t.get(ref)).data();
+          if (hold?.lockId === lockId && !hold.bookingId) furtherHolds.push(ref);
+        }
 
         t.delete(slotRef);
+        furtherHolds.forEach((ref) => t.delete(ref));
 
         const auditRef = adminDb.collection('audit_logs').doc();
         t.set(auditRef, {

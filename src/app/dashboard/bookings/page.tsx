@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionMinutes, sessionTitle } from '@/shared/booking/sessionOffers';
 import { useState, useMemo } from "react";
 import { Calendar, ChevronLeft, ChevronRight, Clock, Video, CreditCard, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import { useSharedDashboardData } from "@/components/dashboard/DashboardDataCont
 import { CancelModal, RescheduleModal, SessionDetailsModal, useOpenedOnce } from "@/components/dashboard/lazyModals";
 import { useJoinSession } from "@/hooks/useJoinSession";
 import {
-  formatSessionDate, formatSessionTimeRange, SESSION_DURATION_LABEL, isUpcoming, isClientReschedulable
+  formatSessionDate, formatSessionTimeRange, durationLabel, isUpcoming, isClientReschedulable
 } from "@/lib/sessionDisplay";
 
 type Filter = "all" | "upcoming" | "completed" | "cancelled" | "rejected" | "unpaid";
@@ -181,7 +182,7 @@ function DashboardBookings() {
                         )}
                         <div className="min-w-0">
                           <p className="text-[10px] uppercase tracking-widest text-[#E6A520] font-bold mb-1 font-sans">
-                            {session.sessionType || "1:1"} Session
+                            {session.sessionType ? sessionTitle(session.sessionType) : "1:1 Session"}
                           </p>
                           <h3 className="font-semibold text-base text-primary truncate">{t?.name || "Assigned Therapist"}</h3>
                         </div>
@@ -197,7 +198,7 @@ function DashboardBookings() {
                       </div>
                       <div className="flex items-center gap-2">
                         <Clock className="w-4 h-4 text-[#E6A520]/80 shrink-0" />
-                        <span className="font-medium text-primary">{formatSessionTimeRange(session.time)}</span>
+                        <span className="font-medium text-primary">{formatSessionTimeRange(session.time, sessionMinutes(session))}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Video className="w-4 h-4 text-primary/40 shrink-0" />
@@ -211,7 +212,7 @@ function DashboardBookings() {
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-primary/40 font-sans mb-4">{SESSION_DURATION_LABEL} session</p>
+                    <p className="text-[11px] text-primary/40 font-sans mb-4">{durationLabel(session)} session</p>
 
                     <div className="flex flex-wrap items-center gap-2">
                       {session.status === "confirmed" && (

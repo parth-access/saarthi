@@ -1,6 +1,7 @@
 import { adminDb } from '@/lib/firebase/admin';
 import { CreateBookingCommand, CreateBookingCommandHandler } from '@/domains/booking/commands/CreateBookingCommand';
 import { firestoreBookingRepository } from '@/domains/booking/repository/FirestoreBookingRepository';
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import { logger } from '@/app/api/_lib/logger';
 
 /**
@@ -15,7 +16,7 @@ import { logger } from '@/app/api/_lib/logger';
  *   3. linkage       — the new booking carries previousBookingId
  *
  * Pricing/payment rules are intentionally NOT modified here: the follow-up goes
- * through the same `calculateBookingPrice` + Razorpay order flow as any booking.
+ * through the same offer price + Razorpay order flow as any booking.
  */
 
 export interface ScheduleFollowUpInput {
@@ -97,6 +98,9 @@ export class FollowUpBookingService {
       // 3. Build the canonical booking payload. Slot validation (past/window/
       // availability/45-minute duration/concurrency) is enforced inside
       // CreateBookingCommandHandler — we deliberately do not duplicate it.
+      // A discovery call leads to a real session, never to another discovery call.
+      const sourceType = sourceBooking.sessionType === 'Discovery Call' ? 'Individual' : sourceBooking.sessionType;
+      const sessionType = overrides?.sessionType || sourceType;
       const command = new CreateBookingCommand(
         {
           therapistId: sourceBooking.therapistId,
@@ -106,7 +110,8 @@ export class FollowUpBookingService {
           time,
           email: clientEmail,
           sessionMode: overrides?.sessionMode || sourceBooking.sessionMode,
-          sessionType: overrides?.sessionType || sourceBooking.sessionType,
+          sessionType,
+          ...(sessionType === sourceBooking.sessionType ? { durationMinutes: sessionMinutes(sourceBooking) } : {}),
           message: overrides?.message,
           gender: overrides?.gender || sourceBooking.gender,
           age: overrides?.age ?? (typeof sourceBooking.age === 'number' ? sourceBooking.age : undefined),

@@ -89,7 +89,7 @@ export default function DravinaProfilePage() {
       
       <TherapistProcess />
       
-      <SessionDetails mode="Online Sessions" clients={["Individual", "Couple", "Family", "Teen"]} />
+      <SessionDetails mode="Online Sessions" clients={["Individual", "Teen", "Career", "Relationship"]} />
       
        <FinalCTA bookingHref={getTherapistBookingHref(DRAVINA_THERAPIST)} />
     </main>

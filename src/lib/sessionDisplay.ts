@@ -1,4 +1,5 @@
 import { SESSION_DURATION_MINUTES } from '@/shared/constants';
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import { canClientReschedule } from '@/domains/booking/ReschedulePolicy';
 
 /**
@@ -29,17 +30,22 @@ function formatMinutes(total: number): string {
   return `${h12}:${String(min).padStart(2, '0')} ${period}`;
 }
 
+/** "90 min" for a booking. */
+export function durationLabel(booking?: { durationMinutes?: unknown } | null): string {
+  return `${sessionMinutes(booking)} min`;
+}
+
 export const SESSION_DURATION_LABEL = `${SESSION_DURATION_MINUTES} min`;
 
 /**
- * Build a "9:00 AM – 9:50 AM" range from the stored start time using the real
- * 45-minute session length. Falls back to the raw stored time when it can't be
+ * Build a "9:00 AM – 9:45 AM" range from the stored start time and the session's
+ * length (45 minutes unless given). Falls back to the raw stored time when it can't be
  * parsed (never shows NaN/undefined).
  */
-export function formatSessionTimeRange(time: string | undefined | null): string {
+export function formatSessionTimeRange(time: string | undefined | null, minutes: number = SESSION_DURATION_MINUTES): string {
   const start = parseHhMm(time);
   if (start === null) return time || '—';
-  const end = start + SESSION_DURATION_MINUTES;
+  const end = start + minutes;
   return `${formatMinutes(start)} – ${formatMinutes(end)}`;
 }
 

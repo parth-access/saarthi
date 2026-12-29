@@ -188,7 +188,7 @@ function Identity({
           </p>
           {therapist.email && <p className="text-xs text-muted-foreground">{therapist.email}</p>}
           <p className="text-xs text-muted-foreground">
-            Online {inr(therapist.sessionPrice, '₹1,500')} · In person {inr(therapist.inPersonPrice, '₹2,000')}
+            Individual: online {inr(therapist.sessionPrice, '₹1,499')} · in person {inr(therapist.inPersonPrice, '₹2,000')}
             {therapist.payoutPercent !== null ? ` · Payout ${therapist.payoutPercent}%` : ' · Payout share not set'}
             {therapist.slug ? ` · /book?therapist=${therapist.slug}` : ''}
           </p>

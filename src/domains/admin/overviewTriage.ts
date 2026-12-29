@@ -320,6 +320,8 @@ export interface TodaySchedule<TRow> {
 interface SchedulableRow {
   readonly date: string;
   readonly time: string;
+  /** Its own length, when not the standard one. */
+  readonly durationMinutes?: number;
 }
 
 /**
@@ -353,7 +355,6 @@ export function orderTodaySchedule<TRow extends SchedulableRow>(
     return left.startMs - right.startMs;
   });
 
-  const sessionMs = sessionMinutes * 60_000;
   let done = 0;
   let inProgress = 0;
   let unreadable = 0;
@@ -365,7 +366,7 @@ export function orderTodaySchedule<TRow extends SchedulableRow>(
       unreadable += 1;
       return { row, phase: 'unknown' as const, startMs: null };
     }
-    if (nowMs >= startMs + sessionMs) {
+    if (nowMs >= startMs + (row.durationMinutes ?? sessionMinutes) * 60_000) {
       done += 1;
       return { row, phase: 'done' as const, startMs };
     }

@@ -22,6 +22,7 @@ function row(calendarStatus: string | null, error: string | null = null): Calend
     date: '2026-10-07',
     time: '10:00',
     sessionType: 'Individual',
+    durationMinutes: 45,
     sessionMode: null,
     amountRupees: null,
     currency: null,

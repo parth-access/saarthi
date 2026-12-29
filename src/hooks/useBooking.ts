@@ -7,10 +7,10 @@ export function useBooking() {
   const [error, setError] = useState<string | null>(null);
   const { handleError } = useGlobalError();
 
-  async function lockSlot(params: { therapistId: string; date: string; time: string }) {
+  async function lockSlot(params: { therapistId: string; date: string; time: string; durationMinutes?: number }) {
     setError(null);
     try {
-      const response = await bookingService.lockSlot(params.therapistId, params.date, params.time);
+      const response = await bookingService.lockSlot(params.therapistId, params.date, params.time, params.durationMinutes);
       if (response.success) {
         return response;
       } else {

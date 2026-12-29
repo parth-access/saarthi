@@ -7,7 +7,8 @@ import { TherapistAvailabilityRule, TherapistOverride } from '@/types';
 import { firestoreBookingRepository } from '@/domains/booking/repository/FirestoreBookingRepository';
 import { hasLapsedUnpaidHold } from '@/domains/booking/utils/holdLapse';
 import { verifySession } from '@/lib/auth/verifySession';
-import { generateTimeSlots, slotTemporalReason } from '@/shared/scheduling/slots';
+import { sessionMinutes, SESSION_OFFERS } from '@/shared/booking/sessionOffers';
+import { generateDaySlots, slotTemporalReason, slotTimesForSession } from '@/shared/scheduling/slots';
 import { logger } from '../_lib/logger';
 import { checkRateLimit, getClientIp } from '../_lib/rateLimit';
 
@@ -66,6 +67,8 @@ interface ExcludedBooking {
   id: string;
   date: string;
   time: string;
+  /** Its length, so only times it fits are offered. */
+  minutes: number;
 }
 
 /**
@@ -89,12 +92,12 @@ async function resolveExcludedBookingId(
   const denied = new AvailabilityAuthError(403, 'You are not allowed to view availability for this session.');
   if (!booking) throw denied;
 
-  if (session.role === 'admin') return { id: booking.id, date: booking.date, time: booking.time };
+  if (session.role === 'admin') return { id: booking.id, date: booking.date, time: booking.time, minutes: sessionMinutes(booking) };
 
   if (session.role === 'therapist') {
     const therapistDoc = await adminDb.collection('therapists').doc(booking.therapistId).get();
     if (therapistDoc.exists && therapistDoc.data()?.authId === session.uid) {
-      return { id: booking.id, date: booking.date, time: booking.time };
+      return { id: booking.id, date: booking.date, time: booking.time, minutes: sessionMinutes(booking) };
     }
     throw denied;
   }
@@ -105,7 +108,7 @@ async function resolveExcludedBookingId(
   const ownsByEmail =
     !!session.email && !!booking.email && booking.email.toLowerCase() === session.email.toLowerCase();
 
-  if (ownsByUid || ownsByEmail) return { id: booking.id, date: booking.date, time: booking.time };
+  if (ownsByUid || ownsByEmail) return { id: booking.id, date: booking.date, time: booking.time, minutes: sessionMinutes(booking) };
   throw denied;
 }
 
@@ -130,6 +133,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'date must be YYYY-MM-DD' }, { status: 400 });
     }
 
+    const requestedMinutes = Number(searchParams.get('duration') || 0);
+    if (requestedMinutes && !SESSION_OFFERS.some((offer) => offer.minutes === requestedMinutes)) {
+      return NextResponse.json({ error: 'duration is not an offered session length' }, { status: 400 });
+    }
+
     const availabilityStartMs = Date.now();
 
     let excludedBooking: ExcludedBooking | null;
@@ -141,11 +149,6 @@ export async function GET(request: Request) {
       }
       throw authError;
     }
-
-    // Weekday of the requested calendar date, computed in UTC so the server's own
-    // timezone cannot shift it. (A date-only value has no timezone of its own.)
-    const [year, month, day] = date.split('-').map(Number);
-    const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 0 = Sunday
 
     // Bookability, checked before any schedule work: a deactivated therapist
     // offers no slots at all, whatever their stored rules say. The flag rides
@@ -203,7 +206,7 @@ export async function GET(request: Request) {
     const bookedTimes = bookingsList
       .filter((booking) => !excludedBooking || booking.id !== excludedBooking.id)
       .filter((booking) => !hasLapsedUnpaidHold(booking))
-      .map((booking) => booking.time);
+      .flatMap((booking) => booking.slotTimes ?? [booking.time]);
 
     const lockedTimes: string[] = [];
     const locksToDelete: string[] = [];
@@ -254,30 +257,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ ...EMPTY_DAY(), bookedTimes, lockedTimes });
     }
 
-    let possibleSlots: string[] = [];
-
-    if (dateOverride?.type === 'available' && dateOverride.startTime && dateOverride.endTime) {
-      possibleSlots = generateTimeSlots(
-        dateOverride.startTime,
-        dateOverride.endTime,
-        dateOverride.slotDuration || 60,
-        dateOverride.cooldownGap !== undefined ? dateOverride.cooldownGap : 0,
-        dateOverride.breaks || []
-      );
-    } else {
-      const matchingRules = rules.filter((r) => r.dayOfWeek === dayOfWeek && r.isActive !== false);
-      const slotSet = new Set<string>();
-      matchingRules.forEach((rule) => {
-        generateTimeSlots(
-          rule.startTime,
-          rule.endTime,
-          rule.slotDuration,
-          rule.cooldownGap !== undefined ? rule.cooldownGap : 0,
-          rule.breaks || []
-        ).forEach((s) => slotSet.add(s));
-      });
-      possibleSlots = Array.from(slotSet).sort();
+    const daySlots = generateDaySlots(date, rules, dateOverride);
+    const minutes = excludedBooking?.minutes ?? (requestedMinutes || sessionMinutes());
+    // Times the session does not fit (it would run into a break or past closing)
+    // are left out: they are not taken, just never offered for this length.
+    const sessionSlots = new Map<string, string[]>();
+    for (const time of daySlots.keys()) {
+      const slotTimes = slotTimesForSession(daySlots, time, minutes);
+      if (slotTimes) sessionSlots.set(time, slotTimes);
     }
+    const possibleSlots = [...sessionSlots.keys()];
 
     // Temporal filtering is done HERE, once, against the same IST rule the
     // booking/reschedule commands enforce — not in each component that happens to
@@ -292,10 +281,13 @@ export async function GET(request: Request) {
       else if (reason === 'beyond_window') beyondWindowTimes.push(time);
     });
 
+    /** A longer session is blocked when any slot it fills is. */
+    const takenBy = (times: string[], time: string) => sessionSlots.get(time)!.some((slot) => times.includes(slot));
+
     const availableSlots = possibleSlots.filter(
       (time) =>
-        !bookedTimes.includes(time) &&
-        !lockedTimes.includes(time) &&
+        !takenBy(bookedTimes, time) &&
+        !takenBy(lockedTimes, time) &&
         !pastTimes.includes(time) &&
         !beyondWindowTimes.includes(time) &&
         // A booking's own current slot is never a valid reschedule destination.
@@ -304,10 +296,14 @@ export async function GET(request: Request) {
         !(excludedBooking && excludedBooking.date === date && time === excludedBooking.time)
     );
 
+    const withBlockedStarts = (times: string[]) => [
+      ...new Set([...times, ...possibleSlots.filter((time) => takenBy(times, time))]),
+    ];
+
     const response: AvailabilityResponse = {
       availableSlots,
-      bookedTimes,
-      lockedTimes,
+      bookedTimes: withBlockedStarts(bookedTimes),
+      lockedTimes: withBlockedStarts(lockedTimes),
       pastTimes,
       beyondWindowTimes,
     };

@@ -10,6 +10,7 @@
  * server for the Meet room on first join, and the card shows the session as the
  * practice runs it.
  */
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import * as React from "react";
 import { format, parseISO } from "date-fns";
 import {
@@ -149,7 +150,7 @@ export const ClinicalSessionCard: React.FC<ClinicalSessionCardProps> = ({
 
               {/* Standard Saarthi Duration Badge */}
               <span className="px-2 py-0.5 rounded bg-neutral-surface text-primary/70 border border-hairline font-mono text-[0.6875rem]">
-                45 mins
+                {sessionMinutes(booking)} mins
               </span>
             </div>
 

@@ -22,6 +22,7 @@
  * support work it belongs behind its own audited read, not in a general
  * projection.
  */
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import type { BookingStatus } from '@/types';
 import { BookingStateMachine } from '../state/BookingStateMachine';
 import {
@@ -48,6 +49,7 @@ export interface AdminBookingDetailSource {
   time?: string;
   utcDateTime?: string;
   sessionType?: string;
+  durationMinutes?: number;
   sessionMode?: string;
   message?: string;
   paymentAmount?: number;
@@ -123,6 +125,7 @@ export interface AdminBookingDetail {
     readonly time: string;
     readonly utcDateTime: string | null;
     readonly sessionType: string;
+    readonly durationMinutes: number;
     readonly sessionMode: string | null;
   };
 
@@ -242,6 +245,7 @@ export function toAdminBookingDetail(booking: AdminBookingDetailSource): AdminBo
       time: booking.time ?? '',
       utcDateTime: text(booking.utcDateTime),
       sessionType: booking.sessionType ?? '',
+      durationMinutes: sessionMinutes(booking),
       sessionMode: text(booking.sessionMode),
     },
 

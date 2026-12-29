@@ -1,10 +1,11 @@
+import { sessionMinutes, sessionTitle } from '@/shared/booking/sessionOffers';
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Video, CreditCard, Activity, FileText, UserCog, ChevronDown, Loader2 } from 'lucide-react';
 import { Booking, Therapist } from '@/types';
 import { normalizeImageUrl } from '@/lib/utils';
 import { useJoinSession } from '@/hooks/useJoinSession';
-import { formatSessionDate, formatSessionTimeRange, SESSION_DURATION_LABEL, isUpcoming, isClientReschedulable } from '@/lib/sessionDisplay';
+import { formatSessionDate, formatSessionTimeRange, durationLabel, isUpcoming, isClientReschedulable } from '@/lib/sessionDisplay';
 import { RESCHEDULE_CUTOFF_MESSAGE } from '@/domains/booking/ReschedulePolicy';
 import Image from 'next/image';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -135,7 +136,7 @@ export function SessionDetailsModal({ isOpen, onClose, session, therapist, onRes
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs uppercase tracking-widest text-[#E6A520] font-bold">
-                    {session.sessionType} Session
+                    {sessionTitle(session.sessionType)}
                   </span>
                   <span className={`px-3 py-1 text-xs rounded-full uppercase tracking-wider font-medium ${
                     session.status === 'confirmed' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' :
@@ -176,8 +177,8 @@ export function SessionDetailsModal({ isOpen, onClose, session, therapist, onRes
                 </div>
                 <div className="bg-[#FFFBE7]/30 border border-primary/5 rounded-2xl p-5 hover:bg-white transition-colors duration-300">
                   <Clock className="w-5 h-5 text-[#E6A520] mb-3" />
-                  <p className="text-xs text-primary/40 uppercase tracking-wider mb-1 font-medium">Time · {SESSION_DURATION_LABEL}</p>
-                  <p className="font-medium text-primary text-sm">{formatSessionTimeRange(session.time)}</p>
+                  <p className="text-xs text-primary/40 uppercase tracking-wider mb-1 font-medium">Time · {durationLabel(session)}</p>
+                  <p className="font-medium text-primary text-sm">{formatSessionTimeRange(session.time, sessionMinutes(session))}</p>
                 </div>
                 <div className="bg-[#FFFBE7]/30 border border-primary/5 rounded-2xl p-5 hover:bg-white transition-colors duration-300">
                   <Video className="w-5 h-5 text-[#E6A520] mb-3" />

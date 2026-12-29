@@ -1,4 +1,5 @@
-import { calculateBookingPrice } from "@/domains/booking/utils/pricing";
+import { priceForOffer, startingPrice } from "@/domains/booking/utils/pricing";
+import { findSessionOffer } from "@/shared/booking/sessionOffers";
 /**
  * Pure, DOM-free helpers for the booking wizard.
  *
@@ -13,25 +14,32 @@ import { calculateBookingPrice } from "@/domains/booking/utils/pricing";
  *    single `phone` string; see DetailsStep).
  */
 
-/** Session price as shown to the client. The server computes the real charge;
- *  this literal is display-only and must equal what the booking has always shown. */
-export const SESSION_PRICE_DISPLAY = "₹1,500";
-
-/** Confirm CTA label, built from the one price source so the two never drift. */
-export const CONFIRM_CTA_LABEL = `Confirm & Pay ${SESSION_PRICE_DISPLAY}`;
-
 /** "₹1,500" style INR formatting. */
 export function formatInr(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-/** The online price shown for a therapist — the same rule the server charges by. */
-export function sessionPriceDisplayFor(therapist?: { sessionPrice?: unknown } | null): string {
-  return formatInr(calculateBookingPrice("online", therapist));
+type PricedTherapist = { sessionPrice?: unknown } | null;
+
+/** "₹999", or "Free" for the free discovery call. */
+export function formatPrice(amount: number): string {
+  return amount === 0 ? "Free" : formatInr(amount);
 }
 
-export function confirmCtaLabelFor(therapist?: { sessionPrice?: unknown } | null): string {
-  return `Confirm & Pay ${sessionPriceDisplayFor(therapist)}`;
+/** The online price of the chosen session — the same rule the server charges by. */
+export function sessionPriceDisplayFor(therapist?: PricedTherapist, type?: string, minutes?: number): string {
+  const offer = findSessionOffer(type, minutes) ?? findSessionOffer()!;
+  return formatPrice(priceForOffer(offer, "online", therapist));
+}
+
+/** The cheapest full session, for "From ₹…" on therapist cards. */
+export function startingPriceDisplayFor(therapist?: PricedTherapist): string {
+  return formatInr(startingPrice(therapist));
+}
+
+export function confirmCtaLabelFor(therapist?: PricedTherapist, type?: string, minutes?: number): string {
+  const price = sessionPriceDisplayFor(therapist, type, minutes);
+  return price === "Free" ? "Confirm Free Call" : `Confirm & Pay ${price}`;
 }
 
 /**

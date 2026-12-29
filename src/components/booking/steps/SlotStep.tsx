@@ -11,6 +11,8 @@ import { formatTime12h, slotTone, SLOT_TONE_LABEL, type SlotTone } from "../book
 interface Props {
   therapistId: string;
   date: string;
+  /** Session length; only times it fits are shown. */
+  minutes?: number;
   onSelect: (time: string) => void;
   onBack: () => void;
   lockingTime: string | null;
@@ -81,8 +83,8 @@ function SlotLegend() {
   );
 }
 
-export const SlotStep = ({ therapistId, date, onSelect, onBack, lockingTime }: Props) => {
-  const { slots, loading, error, refetch } = useAvailability(therapistId, date);
+export const SlotStep = ({ therapistId, date, minutes, onSelect, onBack, lockingTime }: Props) => {
+  const { slots, loading, error, refetch } = useAvailability(therapistId, date, null, minutes);
   const reduce = useReducedMotion();
 
   // Show the date line immediately, even before the request lands.

@@ -113,7 +113,7 @@ docs/audits/           Past security / production audits
 - **Roles.** `client`, `therapist`, `admin` — set under *Admin → Users & roles*. A therapist
   account is linked to its therapist profile by sign-in email (*Admin → Therapists → Edit profile*).
 - **Bookings & money.** Slots are held transactionally, paid via Razorpay, confirmed only after
-  signature + gateway verification. Prices are per-therapist (defaults ₹1,500 online /
+  signature + gateway verification. Prices come from `src/shared/booking/sessionOffers.ts`; a therapist can override their Individual price (default ₹1,499 online /
   ₹2,000 in person) and always computed on the server.
 - **Side effects** (emails, calendar, reminders) go through a transactional **outbox**,
   drained by the background jobs below.

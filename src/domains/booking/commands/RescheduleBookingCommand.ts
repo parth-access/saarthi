@@ -9,6 +9,7 @@ import { OutboxProcessor } from '@/shared/events/outbox';
 import { istToUtcIsoString } from '@/shared/utils/dateTime';
 import { slotStartEpochMs, slotTemporalReason } from '@/shared/scheduling/slots';
 import { BOOKING_WINDOW_DAYS } from '@/shared/constants';
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import { canClientReschedule, RESCHEDULE_CUTOFF_MESSAGE } from '../ReschedulePolicy';
 import { runPlannedTransaction, TxReader, TxWriter } from '@/shared/firestore/transactionPhases';
 
@@ -51,6 +52,8 @@ interface ReschedulePlan {
   /** Fresh 10-minute hold for non-confirmed bookings; null when already paid. */
   freshHoldDate: Date | null;
   swap: SlotSwapPlan;
+  /** Every slot start the session fills at its new time. */
+  newSlotTimes: string[];
 }
 
 export class RescheduleBookingCommandHandler {
@@ -166,13 +169,14 @@ export class RescheduleBookingCommandHandler {
     }
 
     // 3. Validate slot against therapist's actual availability rules and overrides
-    const isAvailable = await SlotReservationService.isSlotInTherapistAvailability(
+    const newSlotTimes = await SlotReservationService.planSessionSlots(
       booking.therapistId,
       command.newDate,
       command.newTime,
+      sessionMinutes(booking),
       reader
     );
-    if (!isAvailable) {
+    if (!newSlotTimes) {
       throw new Error("The selected slot is outside the therapist's scheduled hours or overrides.");
     }
 
@@ -191,10 +195,12 @@ export class RescheduleBookingCommandHandler {
       oldTime,
       command.newDate,
       command.newTime,
-      command.bookingId
+      command.bookingId,
+      booking.slotTimes,
+      newSlotTimes
     );
 
-    return { booking, oldDate, oldTime, isConfirmed, freshHoldDate, swap };
+    return { booking, oldDate, oldTime, isConfirmed, freshHoldDate, swap, newSlotTimes };
   }
 
   /**
@@ -212,7 +218,7 @@ export class RescheduleBookingCommandHandler {
     command: RescheduleBookingCommand,
     utcDateTime?: string
   ): Promise<Booking> {
-    const { booking, oldDate, oldTime, isConfirmed, freshHoldDate, swap } = plan;
+    const { booking, oldDate, oldTime, isConfirmed, freshHoldDate, swap, newSlotTimes } = plan;
 
     SlotReservationService.applySlotSwap(writer, swap, {
       status: booking.status,
@@ -226,6 +232,11 @@ export class RescheduleBookingCommandHandler {
     // Set the new hold limit before the domain save so a single write persists it.
     if (!isConfirmed && freshHoldDate) {
       booking.holdExpiresAt = Timestamp.fromDate(freshHoldDate);
+    }
+
+    // Written even when it shrinks to one slot, so a stale list cannot linger.
+    if (booking.slotTimes || newSlotTimes.length > 1) {
+      booking.slotTimes = newSlotTimes;
     }
 
     await this.bookingDomainService.rescheduleBooking(

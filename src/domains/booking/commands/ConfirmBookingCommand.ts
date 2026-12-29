@@ -86,7 +86,12 @@ export class ConfirmBookingCommandHandler implements CommandHandler<ConfirmBooki
         // at the Firestore level (the slot ref is now part of the tx read set).
         const slotId = SlotReservationService.getSlotId(data.therapistId, data.date, data.time);
         const slotRef = adminDb.collection('locked_slots').doc(slotId);
-        const slotSnap = await transaction.get(slotRef);
+        // A longer session fills several slots; all of them must be ours to confirm.
+        const slots = [{ ref: slotRef, time: data.time, snap: await transaction.get(slotRef) }];
+        for (const time of (data.slotTimes ?? []).filter((slot) => slot !== data.time)) {
+          const ref = adminDb.collection('locked_slots').doc(SlotReservationService.getSlotId(data.therapistId, data.date, time));
+          slots.push({ ref, time, snap: await transaction.get(ref) });
+        }
 
         // Idempotent exit: if already paid, return silently without raising error or re-dispatching side-effects
         if (data.paymentStatus === 'paid') {
@@ -128,8 +133,9 @@ export class ConfirmBookingCommandHandler implements CommandHandler<ConfirmBooki
 
         // Double-booking guard: refuse to confirm onto a slot that is already
         // permanently pinned to a DIFFERENT booking or actively held by another user.
-        const existingSlot = slotSnap?.exists ? (slotSnap.data() || {}) : null;
-        if (existingSlot) {
+        for (const { snap } of slots) {
+          if (!snap?.exists) continue;
+          const existingSlot = snap.data() || {};
           const isBookedByOther =
             (existingSlot.isPermanent === true || existingSlot.status === 'booked') &&
             existingSlot.bookingId &&
@@ -179,17 +185,17 @@ export class ConfirmBookingCommandHandler implements CommandHandler<ConfirmBooki
         data.updatedAt = FieldValue.serverTimestamp();
 
         // Permanently record slot as booked to prevent any race condition
-        transaction.set(slotRef, {
+        slots.forEach(({ ref, time }) => transaction.set(ref, {
           therapistId: data.therapistId,
           date: data.date,
-          time: data.time,
+          time,
           userId: data.userId || data.email,
           bookingId: bookingId,
           status: 'booked',
           isPermanent: true,
           confirmedAt: verifiedAt,
           updatedAt: verifiedAt
-        });
+        }));
 
         await firestoreBookingRepository.save(data, transaction);
 

@@ -49,6 +49,8 @@ export const bookingSchema = z.object({
   date: istDate,
   time: istTime,
   sessionType: z.string().optional(),
+  /** Which length of the session type; must match an entry in the offer list. */
+  durationMinutes: z.number().int().positive().optional(),
   sessionMode: z.string().optional(),
   message: z.string().optional(),
   gender: z.string().optional(),
@@ -80,6 +82,7 @@ export const lockSlotSchema = z.object({
   therapistId: z.string().min(1),
   date: istDate,
   time: istTime,
+  durationMinutes: z.number().int().positive().max(90).optional(),
   lockId: z.string().optional()
 }).strict();
 

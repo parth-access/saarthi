@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { adminDb } from '@/lib/firebase/admin';
 import { ogImage } from '@/lib/og';
 import { getTherapistBookingHref } from '@/constants/therapists';
-import { sessionPriceDisplayFor } from '@/components/booking/bookingUi';
+import { startingPriceDisplayFor } from '@/components/booking/bookingUi';
 import TherapistProfileClient, { type PublicTherapistProfile } from './TherapistProfileClient';
 
 /** Profiles change rarely; re-render at most every 5 minutes. */
@@ -31,7 +31,7 @@ const loadTherapist = cache(async (slug: string): Promise<(PublicTherapistProfil
     bio: str(d.bio),
     image: str(d.image),
     bookingHref: getTherapistBookingHref({ ...therapist } as Parameters<typeof getTherapistBookingHref>[0]),
-    priceLabel: `${sessionPriceDisplayFor(therapist)} per session`,
+    priceLabel: `From ${startingPriceDisplayFor(therapist)} per session`,
   };
 });
 

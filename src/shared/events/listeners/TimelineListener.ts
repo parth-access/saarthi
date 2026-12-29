@@ -88,7 +88,9 @@ export function registerTimelineListeners(eventBus: any) {
       actor: { type: source === 'webhook' ? 'webhook' : 'patient', id: booking?.userId },
       event: event.name,
       severity: 'info',
-      message: `Booking confirmed successfully. Verified via ${source}.`,
+      message: source === 'free'
+        ? 'Free discovery call confirmed.'
+        : `Booking confirmed successfully. Verified via ${source}.`,
       metadata: { therapistId: booking?.therapistId, paymentAmount: booking?.paymentAmount }
     });
   });

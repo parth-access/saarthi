@@ -5,6 +5,7 @@
 const loadGoogle = async () => (await import('googleapis')).google;
 import { createHash } from 'node:crypto';
 import { SESSION_DURATION_MINUTES } from '@/shared/constants';
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import { GOOGLE_API_TIMEOUT_MS } from '@/shared/constants/outboundTimeouts';
 import { adminDb } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -122,7 +123,7 @@ export class GoogleCalendarService {
 
   /** Builds the shared event body (summary/description/start/end/attendees) used by insert + patch. */
   private static buildEventBody(booking: Booking, therapist: TherapistContact) {
-    const { startIso, endIso } = parseSessionTimeIST(booking.date, booking.time);
+    const { startIso, endIso } = parseSessionTimeIST(booking.date, booking.time, sessionMinutes(booking));
 
     const attendees: Array<{ email: string }> = [
       { email: SAARTHI_ACCOUNT_EMAIL },
@@ -549,7 +550,7 @@ Session Type: ${booking.sessionType || 'Individual'}`,
   }
 }
 
-export function parseSessionTimeIST(dateStr: string, timeStr: string): { startIso: string; endIso: string } {
+export function parseSessionTimeIST(dateStr: string, timeStr: string, minutesLong: number = SESSION_DURATION_MINUTES): { startIso: string; endIso: string } {
   try {
     let hours = 10;
     let minutes = 0;
@@ -571,9 +572,9 @@ export function parseSessionTimeIST(dateStr: string, timeStr: string): { startIs
     const pad = (n: number) => n.toString().padStart(2, '0');
     const startStr = `${dateStr}T${pad(hours)}:${pad(minutes)}:00+05:30`;
 
-    // Session duration — the shared SESSION_DURATION_MINUTES (45), so the
+    // The booking's own length (45 minutes unless it says otherwise), so the
     // calendar event length and every displayed "start–end" range stay in sync.
-    const endTotal = hours * 60 + minutes + SESSION_DURATION_MINUTES;
+    const endTotal = hours * 60 + minutes + minutesLong;
     const endHours = Math.floor(endTotal / 60) % 24;
     const endMinutes = endTotal % 60;
 

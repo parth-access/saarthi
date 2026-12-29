@@ -41,6 +41,8 @@ import { BookingFormData } from "../../core/validations/booking.schema"
 interface BookingState {
   therapistId: string;
   sessionType: SessionType | "";
+  /** Length of the chosen session; 0 until one is chosen. */
+  durationMinutes: number;
   date: string;
   time: string;
   name: string;
@@ -91,6 +93,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
   const [bookingData, setBookingData] = React.useState<BookingState>({
     therapistId: "",
     sessionType: "",
+    durationMinutes: 0,
     date: "",
     time: "",
     name: "",
@@ -178,6 +181,9 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
     warmAvailability(bookingData.therapistId || firstTherapistId);
   }, [bookingData.therapistId, firstTherapistId]);
 
+  const priceLabel = sessionPriceDisplayFor(selectedTherapist, bookingData.sessionType, bookingData.durationMinutes || undefined)
+  const isFree = priceLabel === "Free"
+
   const handleNext = () => setStep(s => s + 1)
 
   // Latest-step ref: an exiting step's captured onSubmit closure still holds the
@@ -224,10 +230,10 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
     handleNext()
   }
 
-  const handleSessionTypeSelect = (type: SessionType) => {
+  const handleSessionTypeSelect = (type: SessionType, durationMinutes: number) => {
     if (stepRef.current !== 2) return
     trackBookingStarted({ step: 2, session_type: type })
-    setBookingData(prev => ({ ...prev, sessionType: type }))
+    setBookingData(prev => ({ ...prev, sessionType: type, durationMinutes }))
     handleNext()
   }
 
@@ -235,7 +241,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
     trackBookingStarted({ step: 3 })
     releaseCurrentLock()
     setBookingData(prev => ({ ...prev, date, time: "" }))
-    prefetchAvailability(bookingData.therapistId, date)
+    prefetchAvailability(bookingData.therapistId, date, bookingData.durationMinutes)
   }
 
   const handleSlotSelect = async (time: string) => {
@@ -246,7 +252,8 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
     const result = await lockSlot({
       therapistId: bookingData.therapistId,
       date: bookingData.date,
-      time
+      time,
+      durationMinutes: bookingData.durationMinutes
     })
 
     if (result.success) {
@@ -281,8 +288,8 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
     setSubmitError(null);
 
     try {
-      const isScriptLoaded = await loadRazorpay();
-      if (!isScriptLoaded || typeof window === 'undefined' || !(window as unknown as { Razorpay?: unknown }).Razorpay) {
+      const isScriptLoaded = isFree || await loadRazorpay();
+      if (!isFree && (!isScriptLoaded || typeof window === 'undefined' || !(window as unknown as { Razorpay?: unknown }).Razorpay)) {
         isProcessingRef.current = false;
         setBookingFlowState('ERROR');
         setSubmitError('Unable to load payment gateway. Please check your internet connection and click to try again.');
@@ -308,6 +315,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
       const result = await createBooking({
         therapistId: bookingData.therapistId,
         sessionType: bookingData.sessionType,
+        durationMinutes: bookingData.durationMinutes,
         date: bookingData.date,
         time: bookingData.time,
         name: bookingData.name,
@@ -318,6 +326,12 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
         lockId: activeLockId || undefined,
         ...(parsedAge !== null ? { age: parsedAge } : {})
       });
+
+      if (result.success && result.data?.confirmed) {
+        setBookingFlowState('CONFIRMED');
+        setStep(7);
+        return;
+      }
 
       if (!result.success || !result.data?.orderId) {
         isProcessingRef.current = false;
@@ -431,7 +445,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
       case 1:
         return <TherapistStep selectedId={bookingData.therapistId} onSelect={handleTherapistSelect} />
       case 2:
-        return <SessionTypeStep selected={bookingData.sessionType} onSelect={handleSessionTypeSelect} onBack={handleBack} priceLabel={sessionPriceDisplayFor(selectedTherapist)} />
+        return <SessionTypeStep selected={bookingData.sessionType} onSelect={handleSessionTypeSelect} onBack={handleBack} therapist={selectedTherapist} selectedMinutes={bookingData.durationMinutes} />
       case 3:
         return <DateStep selectedDate={bookingData.date} onSelect={handleDateSelect} onNext={handleNext} onBack={handleBack} />
       case 4:
@@ -439,13 +453,14 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
           <SlotStep 
             therapistId={bookingData.therapistId} 
             date={bookingData.date} 
+            minutes={bookingData.durationMinutes}
             onSelect={handleSlotSelect} 
             onBack={handleBack}
             lockingTime={lockingTime}
           />
         )
       case 5:
-        return <DetailsStep initialData={bookingData} sessionType={bookingData.sessionType} onNext={handleDetailsSubmit} onBack={handleBack} priceLabel={sessionPriceDisplayFor(selectedTherapist)} />
+        return <DetailsStep initialData={bookingData} sessionType={bookingData.sessionType} minutes={bookingData.durationMinutes} onNext={handleDetailsSubmit} onBack={handleBack} priceLabel={priceLabel} />
       case 7:
         return (
           <div className="mx-auto max-w-lg">
@@ -473,7 +488,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
 
                 {isAuthenticated ? (
                   <p className="text-muted-foreground text-sm leading-relaxed">
-                    Your payment was successful and your session is confirmed. We have sent the confirmation to <span className="font-semibold text-primary">{bookingData.email}</span>.
+                    {isFree ? "Your discovery call is confirmed." : "Your payment was successful and your session is confirmed."} We have sent the confirmation to <span className="font-semibold text-primary">{bookingData.email}</span>.
                   </p>
                 ) : (
                   <div className="space-y-3 pt-2 text-left">
@@ -482,7 +497,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
                       <div className="space-y-1 text-xs text-primary/80">
                         <p className="font-bold text-primary text-sm">Session Confirmation Sent</p>
                         <p className="leading-relaxed">
-                          We have emailed your calendar invitation, video session link, and receipt to <span className="font-semibold text-primary underline">{bookingData.email}</span>.
+                          We have emailed your calendar invitation{isFree ? " and video session link" : ", video session link, and receipt"} to <span className="font-semibold text-primary underline">{bookingData.email}</span>.
                         </p>
                       </div>
                     </div>
@@ -553,6 +568,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
                   variant="sidebar"
                   therapist={selectedTherapist}
                   sessionType={bookingData.sessionType}
+                  minutes={bookingData.durationMinutes}
                   date={bookingData.date}
                   time={bookingData.time}
                 />
@@ -566,6 +582,7 @@ const BookingSystem = ({ requestedTherapist }: BookingSystemProps) => {
               className="mb-6 lg:hidden"
               therapist={selectedTherapist}
               sessionType={bookingData.sessionType}
+              minutes={bookingData.durationMinutes}
               date={bookingData.date}
               time={bookingData.time}
             />

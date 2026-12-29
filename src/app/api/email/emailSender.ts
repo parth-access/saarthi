@@ -22,11 +22,12 @@ import {
   type SessionCompletedEmailData
 } from '../_lib/emailTemplates';
 import { logger } from '../_lib/logger';
-import { SESSION_DURATION_MINUTES } from '@/shared/constants';
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import { firestoreBookingRepository } from '@/domains/booking/repository/FirestoreBookingRepository';
 import { EventBus } from '@/shared/events/EventBus';
 import { buildReceipt } from '@/domains/payment/Receipt';
 import { renderReceiptPdf, receiptFileName } from '@/server/pdf/renderReceiptPdf';
+import { calculateBookingPrice } from '@/domains/booking/utils/pricing';
 import type { Booking } from '@/domains/booking/entities/Booking';
 
 /**
@@ -451,7 +452,7 @@ export async function sendEmailAction(payload: EmailPayload) {
   }
 
   if (type === 'payment-receipt') {
-    const amount = paymentDetails?.amount || bookingData.paymentAmount || (bookingData.sessionMode === 'in_person' ? 2000 : 1500);
+    const amount = paymentDetails?.amount || bookingData.paymentAmount || calculateBookingPrice(bookingData.sessionMode);
     const currency = paymentDetails?.currency || bookingData.paymentCurrency || 'INR';
     const orderId = paymentDetails?.orderId || bookingData.razorpayOrderId || 'N/A';
     const paymentId = paymentDetails?.paymentId || bookingData.razorpayPaymentId || 'N/A';
@@ -645,7 +646,7 @@ export async function sendEmailAction(payload: EmailPayload) {
       sessionMode: safeSessionMode,
       date: safeDate,
       time: safeTime,
-      duration: `${SESSION_DURATION_MINUTES} minutes`,
+      duration: `${sessionMinutes(bookingData)} minutes`,
       meetingUrl: meetingUrl,
       bookingToken: safeBookingToken,
       phone: safePatientPhone !== 'Not provided' ? safePatientPhone : undefined,

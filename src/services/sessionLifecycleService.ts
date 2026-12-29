@@ -1,3 +1,4 @@
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import { adminDb } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { firestoreBookingRepository } from '@/domains/booking/repository/FirestoreBookingRepository';
@@ -261,7 +262,7 @@ export class SessionLifecycleService {
         }
 
         try {
-          const { endIso } = parseSessionTimeIST(booking.date, booking.time);
+          const { endIso } = parseSessionTimeIST(booking.date, booking.time, sessionMinutes(booking));
           const endTimeMillis = new Date(endIso).getTime();
 
           // If the session scheduled end time in IST is in the past, complete it

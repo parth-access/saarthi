@@ -206,7 +206,8 @@ export class CancelBookingCommandHandler implements CommandHandler<CancelBooking
       data.therapistId,
       data.date,
       data.time,
-      bookingId
+      bookingId,
+      data.slotTimes
     );
 
     return { alreadySettled, booking: data, isDecline, refundPercent, refundEnqueuePlan, refundNote, pinRelease };

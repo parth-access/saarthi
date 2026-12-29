@@ -5,7 +5,7 @@ import { format, parseISO } from "date-fns";
 import { motion, useReducedMotion } from "framer-motion";
 import { CalendarDays, Clock, ChevronDown, ShieldCheck, Sparkles, HelpCircle, UserRound, FileText, CheckCircle2, Mail } from "lucide-react";
 import { Therapist } from "../../types";
-import { SESSION_DURATION_MINUTES } from "@/shared/constants";
+import { sessionTitle } from "@/shared/booking/sessionOffers";
 import { cn } from "../../lib/utils";
 import { formatTime12h, sessionPriceDisplayFor } from "./bookingUi";
 
@@ -20,6 +20,8 @@ interface ClientDetails {
 interface Props {
   therapist?: Therapist;
   sessionType: string;
+  /** Length of the chosen session; 0 until one is chosen. */
+  minutes: number;
   date: string;
   time: string;
   /** 'sidebar' = always-open desktop card; 'mobile' = collapsible bar; 'review' = centred card on the Review step. */
@@ -73,11 +75,13 @@ function Row({ label, value, icon: Icon }: { label: string; value?: string; icon
 function SummaryBody({
   therapist,
   sessionType,
+  minutes,
   date,
   time,
   children,
 }: Omit<Props, "variant" | "className"> & { children?: React.ReactNode }) {
   const initials = therapist?.name ? therapist.name.split(" ").map((n) => n[0]).join("").slice(0, 2) : null;
+  const isFree = minutes > 0 && sessionPriceDisplayFor(therapist, sessionType, minutes) === "Free";
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3 border-b border-primary/10 pb-4">
@@ -102,7 +106,7 @@ function SummaryBody({
       </div>
 
       <div className="space-y-4">
-        <Row label="Session" value={sessionType ? `${sessionType} Therapy` : undefined} icon={Sparkles} />
+        <Row label="Session" value={sessionType ? sessionTitle(sessionType) : undefined} icon={Sparkles} />
         <Row label="Date" value={safeDate(date)} icon={CalendarDays} />
         <Row label="Time (IST)" value={time ? formatTime12h(time) : undefined} icon={Clock} />
       </div>
@@ -112,18 +116,24 @@ function SummaryBody({
       <div className="flex items-center justify-between rounded-2xl border border-primary/10 bg-white/70 px-4 py-3">
         <div>
           <p className="text-xs font-medium text-muted-foreground">Total</p>
-          <p className="text-lg font-semibold tabular-nums text-primary">{sessionPriceDisplayFor(therapist)}</p>
+          <p className="text-lg font-semibold tabular-nums text-primary">{minutes ? sessionPriceDisplayFor(therapist, sessionType, minutes) : "—"}</p>
         </div>
-        <p className="text-right text-xs font-medium leading-snug text-muted-foreground">
-          {SESSION_DURATION_MINUTES}-minute
-          <br />
-          online session
-        </p>
+        {minutes > 0 && (
+          <p className="text-right text-xs font-medium leading-snug text-muted-foreground">
+            {minutes}-minute
+            <br />
+            online session
+          </p>
+        )}
       </div>
 
       <div className="flex items-start gap-2 rounded-2xl bg-primary/5 px-4 py-3 text-xs leading-relaxed text-primary/70">
         <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-        <span>After secure payment we email your calendar invite, video link and receipt right away.</span>
+        <span>
+          {isFree
+            ? "Once you confirm we email your calendar invite and video link right away."
+            : "After secure payment we email your calendar invite, video link and receipt right away."}
+        </span>
       </div>
     </div>
   );
@@ -154,7 +164,7 @@ function ReviewClientSection({ client }: { client?: ClientDetails }) {
  */
 export const CARD_SURFACE = "rounded-[2rem] border border-primary/10 bg-white/85 p-6 shadow-soft backdrop-blur-sm";
 
-export function BookingSummary({ therapist, sessionType, date, time, variant = "sidebar", className, client }: Props) {
+export function BookingSummary({ therapist, sessionType, minutes, date, time, variant = "sidebar", className, client }: Props) {
   const reduce = useReducedMotion();
   const [open, setOpen] = React.useState(false);
 
@@ -178,13 +188,13 @@ export function BookingSummary({ therapist, sessionType, date, time, variant = "
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
-            <span className="text-sm font-semibold tabular-nums text-primary">{sessionPriceDisplayFor(therapist)}</span>
+            <span className="text-sm font-semibold tabular-nums text-primary">{minutes ? sessionPriceDisplayFor(therapist, sessionType, minutes) : null}</span>
             <ChevronDown className={cn("h-4 w-4 text-primary/50 transition-transform", open && "rotate-180")} />
           </span>
         </button>
         {open && (
           <div className="border-t border-primary/10 px-4 py-4">
-            <SummaryBody therapist={therapist} sessionType={sessionType} date={date} time={time} />
+            <SummaryBody therapist={therapist} sessionType={sessionType} minutes={minutes} date={date} time={time} />
           </div>
         )}
       </div>
@@ -195,7 +205,7 @@ export function BookingSummary({ therapist, sessionType, date, time, variant = "
     return (
       <div className={cn(CARD_SURFACE, className)}>
         <h3 className="mb-5 font-sans text-base font-semibold text-primary">Booking summary</h3>
-        <SummaryBody therapist={therapist} sessionType={sessionType} date={date} time={time}>
+        <SummaryBody therapist={therapist} sessionType={sessionType} minutes={minutes} date={date} time={time}>
           {/* Present at full height from the first frame so the morphing card
               lands at its final size; the contents fade in once it settles. */}
           <motion.div
@@ -214,7 +224,7 @@ export function BookingSummary({ therapist, sessionType, date, time, variant = "
   return (
     <aside className={cn(CARD_SURFACE, className)}>
       <h3 className="mb-5 font-sans text-base font-semibold text-primary">Booking summary</h3>
-      <SummaryBody therapist={therapist} sessionType={sessionType} date={date} time={time} />
+      <SummaryBody therapist={therapist} sessionType={sessionType} minutes={minutes} date={date} time={time} />
     </aside>
   );
 }

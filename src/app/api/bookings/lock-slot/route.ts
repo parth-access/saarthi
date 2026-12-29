@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { LockSlotCommand, LockSlotCommandHandler, SlotReservationService } from '@/domains/booking';
 import { logger } from '../../_lib/logger';
 import { getClientIp, checkRateLimit } from '../../_lib/rateLimit';
+import { SESSION_DURATION_MINUTES } from '@/shared/constants';
 import { z } from 'zod';
 
 export async function POST(req: Request) {
@@ -52,7 +53,17 @@ export async function POST(req: Request) {
     
     slotId = SlotReservationService.getSlotId(therapistId, date, time);
 
-    const command = new LockSlotCommand(therapistId, date, time, userId, parsed.data.lockId);
+    // Only a longer session needs its schedule read here; booking creation checks
+    // every session against the schedule anyway.
+    const { durationMinutes } = parsed.data;
+    const slotTimes = durationMinutes && durationMinutes > SESSION_DURATION_MINUTES
+      ? await SlotReservationService.planSessionSlots(therapistId, date, time, durationMinutes)
+      : [time];
+    if (!slotTimes) {
+      return NextResponse.json({ success: false, error: `A ${durationMinutes}-minute session is unavailable at this time.` }, { status: 409 });
+    }
+
+    const command = new LockSlotCommand(therapistId, date, time, userId, parsed.data.lockId, slotTimes);
     const handler = new LockSlotCommandHandler();
     const result = await handler.execute(command);
 

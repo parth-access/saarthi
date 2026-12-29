@@ -15,7 +15,7 @@ import { JoinSessionButton } from '@/components/therapist/ClinicalSessionCard';
 import { formatTime12h } from '@/components/booking/bookingUi';
 import { statusBadge, toneClasses } from '@/components/admin/bookings/adminBookingPresentation';
 import { sessionStartMs } from '@/lib/sessionDisplay';
-import { SESSION_DURATION_MINUTES } from '@/shared/constants/index';
+import { sessionMinutes, sessionTitle } from '@/shared/booking/sessionOffers';
 import { isToday, parseISO, format } from 'date-fns';
 import type { Booking } from '@/types';
 
@@ -102,7 +102,7 @@ export function NextSessionHero({ booking }: NextSessionHeroProps) {
               {time12}
             </span>
             <span className="rounded-md border border-hairline bg-neutral-surface px-1.5 py-0.5 text-[0.6875rem] font-medium text-primary/70">
-              {SESSION_DURATION_MINUTES} min
+              {sessionMinutes(booking)} min
             </span>
           </div>
 
@@ -112,7 +112,7 @@ export function NextSessionHero({ booking }: NextSessionHeroProps) {
               {dateLabel}
             </span>
             <span>·</span>
-            <span>{booking.sessionType || 'Individual'} therapy</span>
+            <span>{sessionTitle(booking.sessionType)}</span>
           </div>
 
           <p className="mt-2 text-sm font-semibold text-primary">

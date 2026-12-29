@@ -17,6 +17,7 @@ export function mapBooking(id: string, data: Partial<Booking> & Record<string, u
     age: parseAgeInput(data?.age) ?? undefined,
     date: data?.date || '',
     time: data?.time || '',
+    durationMinutes: typeof data?.durationMinutes === 'number' ? data.durationMinutes : undefined,
     sessionType: data?.sessionType || '',
     message: data?.message || '',
     status: (data?.status || 'pending_approval') as BookingStatus,

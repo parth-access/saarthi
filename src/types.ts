@@ -66,6 +66,8 @@ export interface Booking {
   age?: number;
   date: string;
   time: string;
+  /** Session length; absent on older bookings, which are all 45 minutes. */
+  durationMinutes?: number;
   sessionType: string;
   message: string;
   status: BookingStatus;
@@ -182,7 +184,7 @@ export interface Therapist {
   slug?: string;
   authId?: string;
   email?: string;
-  /** Online session price in INR; platform default when absent. */
+  /** Online Individual session price in INR; platform default when absent. */
   sessionPrice?: number;
   /** In-person session price in INR; platform default when absent. */
   inPersonPrice?: number;
@@ -192,4 +194,4 @@ export interface Therapist {
   payoutPercent?: number;
 }
 
-export type SessionType = 'Individual' | 'Couple' | 'Family' | 'Teen';
+export type { SessionType } from './shared/booking/sessionOffers';

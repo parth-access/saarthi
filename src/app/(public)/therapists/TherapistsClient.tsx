@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Therapist } from "@/types"
 import { trackEvent } from "@/lib/analytics"
 import { formatExperience, getTherapistCtaDetails } from "@/constants/therapists"
-import { sessionPriceDisplayFor } from "@/components/booking/bookingUi"
+import { startingPriceDisplayFor } from "@/components/booking/bookingUi"
 
 export function JoinTeamCard() {
   return (
@@ -100,7 +100,7 @@ export default function TherapistsPage({ therapists }: { therapists: Therapist[]
                     </CardHeader>
                     <CardContent className="p-8 pt-0 mt-auto">
                       <p className="mb-4 whitespace-nowrap font-serif text-2xl text-primary">
-                        {sessionPriceDisplayFor(therapist)}<span className="font-sans text-sm text-primary/55"> per session</span>
+                        From {startingPriceDisplayFor(therapist)}<span className="font-sans text-sm text-primary/55"> per session</span>
                       </p>
                       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-8">
                         <div className="flex items-center gap-2 text-xs font-black text-primary/60 uppercase tracking-tighter">

@@ -5,7 +5,7 @@ import { Button } from "../../ui/Button"
 
 import { Therapist } from "../../../types"
 import { CrisisNote } from "@/components/safety/CrisisNote"
-import { confirmCtaLabelFor, SHARED_SUMMARY_LAYOUT_ID, SHARED_CARD_TRANSITION } from "../bookingUi"
+import { confirmCtaLabelFor, sessionPriceDisplayFor, SHARED_SUMMARY_LAYOUT_ID, SHARED_CARD_TRANSITION } from "../bookingUi"
 import { BookingSummary } from "../BookingSummary"
 import { SLOT_HOLD_MS } from "@/shared/constants"
 
@@ -25,6 +25,7 @@ interface Props {
   data: {
     therapistId: string;
     sessionType: string;
+    durationMinutes: number;
     date: string;
     time: string;
     name: string;
@@ -56,6 +57,7 @@ export const ReviewStep = ({
 }: Props) => {
   const selectedTherapist = therapists.find(t => t.id === data.therapistId)
   const reduce = useReducedMotion()
+  const isFree = sessionPriceDisplayFor(selectedTherapist, data.sessionType, data.durationMinutes) === "Free"
 
   const isBusy = submitting || (bookingFlowState !== 'IDLE' && bookingFlowState !== 'ERROR');
 
@@ -86,11 +88,11 @@ export const ReviewStep = ({
       return (
         <span className="flex items-center gap-2">
           <Loader2 className="animate-spin h-5 w-5 motion-reduce:animate-none" />
-          <span>Initiating Payment...</span>
+          <span>{isFree ? "Booking Your Call..." : "Initiating Payment..."}</span>
         </span>
       );
     }
-    return confirmCtaLabelFor(therapists.find((t) => t.id === data.therapistId));
+    return confirmCtaLabelFor(selectedTherapist, data.sessionType, data.durationMinutes);
   };
 
   // The shared card carries itself via layoutId; everything around it (header,
@@ -109,7 +111,7 @@ export const ReviewStep = ({
     <div className="space-y-6 sm:space-y-8">
       <motion.div {...stagger(0.15)} className="text-center space-y-2">
         <h3 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-primary">Final Review</h3>
-        <p className="text-sm text-muted-foreground">Take a moment to check your session details before payment.</p>
+        <p className="text-sm text-muted-foreground">Take a moment to check your session details{isFree ? "" : " before payment"}.</p>
       </motion.div>
 
       {/* Slot Hold Banner */}
@@ -138,6 +140,7 @@ export const ReviewStep = ({
           variant="review"
           therapist={selectedTherapist}
           sessionType={data.sessionType}
+          minutes={data.durationMinutes}
           date={data.date}
           time={data.time}
           client={{

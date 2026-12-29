@@ -1,3 +1,4 @@
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar as CalendarIcon, Clock, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -5,7 +6,7 @@ import { Booking } from '@/types';
 import { useAvailability } from '@/hooks/useAvailability';
 import { BOOKING_WINDOW_DAYS } from '@/shared/constants';
 import { istDatePlusDays } from '@/shared/scheduling/slots';
-import { formatSessionTimeRange, SESSION_DURATION_LABEL } from '@/lib/sessionDisplay';
+import { formatSessionTimeRange, durationLabel } from '@/lib/sessionDisplay';
 import { toast } from 'sonner';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 
@@ -133,7 +134,7 @@ export function RescheduleModal({ isOpen, onClose, session, onRescheduled }: Res
                 <div>
                   <h3 id="reschedule-title" className="text-xl font-serif text-primary">Reschedule Session</h3>
                   <p className="text-xs text-primary/60 font-sans mt-1">
-                    Currently {session.date} · {formatSessionTimeRange(session.time)}
+                    Currently {session.date} · {formatSessionTimeRange(session.time, sessionMinutes(session))}
                   </p>
                 </div>
                 <button
@@ -178,7 +179,7 @@ export function RescheduleModal({ isOpen, onClose, session, onRescheduled }: Res
                   <div>
                     <label className="flex items-center gap-2 text-sm font-medium text-primary mb-3">
                       <Clock className="w-4 h-4 text-[#E6A520]" /> Available times
-                      <span className="text-xs text-primary/40 font-normal">({SESSION_DURATION_LABEL} session)</span>
+                      <span className="text-xs text-primary/40 font-normal">({durationLabel(session)} session)</span>
                     </label>
 
                     {slotsLoading ? (

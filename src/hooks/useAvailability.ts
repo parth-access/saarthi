@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { SESSION_DURATION_MINUTES } from '@/shared/constants';
 import { perfMark, perfMeasure } from '@/lib/perfTracing';
 
 export interface Slot {
@@ -24,7 +25,8 @@ export interface Slot {
 export function useAvailability(
   therapistId: string | null,
   date: string | null,
-  excludeBookingId?: string | null
+  excludeBookingId?: string | null,
+  minutes?: number
 ) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,7 +57,7 @@ export function useAvailability(
       return;
     }
 
-    const url = availabilityUrl(therapistId, date, excludeBookingId);
+    const url = availabilityUrl(therapistId, date, excludeBookingId, minutes);
     const revalidating = background && shownUrl.current === url;
     if (background && inFlight.current) return;
 
@@ -126,7 +128,7 @@ export function useAvailability(
         if (!revalidating) setLoading(false);
       }
     }
-  }, [therapistId, date, excludeBookingId]);
+  }, [therapistId, date, excludeBookingId, minutes]);
 
   // A response that lands after unmount must not set state.
   useEffect(() => () => {
@@ -166,9 +168,11 @@ export function useAvailability(
   return { slots, loading, error, refetch };
 }
 
-function availabilityUrl(therapistId: string, date: string, excludeBookingId?: string | null): string {
+function availabilityUrl(therapistId: string, date: string, excludeBookingId?: string | null, minutes?: number): string {
   const params = new URLSearchParams({ therapistId, date });
   if (excludeBookingId) params.set('excludeBookingId', excludeBookingId);
+  // Up to a standard session every length sees the same times.
+  if (minutes && minutes > SESSION_DURATION_MINUTES) params.set('duration', String(minutes));
   return `/api/availability?${params.toString()}`;
 }
 
@@ -195,9 +199,9 @@ function takePrefetched(url: string): Promise<Response> | null {
  * (which mounts only after "Find Slots" and the step transition) finds the
  * answer already on its way instead of starting from zero.
  */
-export function prefetchAvailability(therapistId: string | null | undefined, date: string | null | undefined): void {
+export function prefetchAvailability(therapistId: string | null | undefined, date: string | null | undefined, minutes?: number): void {
   if (!therapistId || !date || typeof window === 'undefined') return;
-  const url = availabilityUrl(therapistId, date);
+  const url = availabilityUrl(therapistId, date, null, minutes);
   const hit = prefetched.get(url);
   if (hit && Date.now() - hit.at <= PREFETCH_TTL_MS) return;
   const response = fetch(url);

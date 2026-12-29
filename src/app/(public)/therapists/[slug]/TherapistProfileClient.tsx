@@ -46,7 +46,7 @@ export default function TherapistProfileClient({ profile }: { profile: PublicThe
 
       <TherapistProcess />
 
-      <SessionDetails mode={`Online Sessions · ${profile.priceLabel}`} clients={["Individual", "Couple", "Family", "Teen"]} />
+      <SessionDetails mode={`Online Sessions · ${profile.priceLabel}`} clients={["Individual", "Teen", "Career", "Relationship"]} />
 
       <FinalCTA bookingHref={profile.bookingHref} />
     </main>

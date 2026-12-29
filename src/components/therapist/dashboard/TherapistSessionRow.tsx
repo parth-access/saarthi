@@ -7,6 +7,7 @@
  * and status, and clicking navigates to the booking detail page. The dashboard
  * is the overview; the detail page is where the therapist operates.
  */
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -53,7 +54,7 @@ export function TherapistSessionRow({ booking, isToday: today }: TherapistSessio
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-primary">{booking.name || 'Client'}</p>
         <p className="truncate text-xs text-muted-foreground">
-          {booking.sessionType || 'Individual'} · 45 min
+          {booking.sessionType || 'Individual'} · {sessionMinutes(booking)} min
         </p>
       </div>
 

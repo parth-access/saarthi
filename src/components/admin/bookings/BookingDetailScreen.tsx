@@ -229,6 +229,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: string }) {
           <Field label={`Date (${DISPLAY_TIME_ZONE_LABEL})`} value={formatSessionDayLong(booking.session.date)} />
           <Field label={`Time (${DISPLAY_TIME_ZONE_LABEL})`} value={booking.session.time} />
           <Field label="Type" value={humanizeStatus(booking.session.sessionType)} />
+          <Field label="Length" value={`${booking.session.durationMinutes} min`} />
           <Field label="Mode" value={booking.session.sessionMode && humanizeStatus(booking.session.sessionMode)} />
           <Field label="Therapist" value={therapistName(booking.session.therapistId)} />
           <Field label="Therapist id" value={booking.session.therapistId} mono />

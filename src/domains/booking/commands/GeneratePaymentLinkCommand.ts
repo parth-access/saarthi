@@ -120,14 +120,16 @@ export class GeneratePaymentLinkCommandHandler implements CommandHandler<Generat
       }
 
       if (txData.therapistId && txData.date && txData.time) {
-        const slotId = SlotReservationService.getSlotId(txData.therapistId, txData.date, txData.time);
-        const slotRef = adminDb.collection('locked_slots').doc(slotId);
-        const slotDoc = await transaction.get(slotRef);
+        for (const time of txData.slotTimes ?? [txData.time]) {
+          const slotId = SlotReservationService.getSlotId(txData.therapistId, txData.date, time);
+          const slotRef = adminDb.collection('locked_slots').doc(slotId);
+          const slotDoc = await transaction.get(slotRef);
 
-        if (slotDoc.exists) {
-          const slotData = slotDoc.data();
-          if (slotData?.bookingId && slotData.bookingId !== bookingId) {
-            throw new Error('This slot is already booked by another user.');
+          if (slotDoc.exists) {
+            const slotData = slotDoc.data();
+            if (slotData?.bookingId && slotData.bookingId !== bookingId) {
+              throw new Error('This slot is already booked by another user.');
+            }
           }
         }
       }

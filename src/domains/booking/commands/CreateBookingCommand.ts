@@ -13,7 +13,8 @@ import { istToUtcIsoString } from '@/shared/utils/dateTime';
 import { slotTemporalReason } from '@/shared/scheduling/slots';
 import { BOOKING_WINDOW_DAYS, SLOT_HOLD_MS } from '@/shared/constants';
 import { logger } from '@/app/api/_lib/logger';
-import { calculateBookingPrice } from '../utils/pricing';
+import { priceForOffer } from '../utils/pricing';
+import { findSessionOffer, FREE_CALL_USED_MESSAGE } from '@/shared/booking/sessionOffers';
 import { SlotReservationService } from '../services/SlotReservationService';
 
 export class CreateBookingCommand implements Command {
@@ -25,12 +26,30 @@ export class CreateBookingCommand implements Command {
   ) {}
 }
 
-export class CreateBookingCommandHandler implements CommandHandler<CreateBookingCommand, { bookingId: string; orderId: string; amount: number; currency: string }> {
+export interface CreateBookingResult {
+  bookingId: string;
+  /** Empty when there is nothing to pay. */
+  orderId: string;
+  amount: number;
+  currency: string;
+  /** True when the booking is already confirmed because it is free. */
+  confirmed?: boolean;
+}
+
+/** Statuses in which a free call did not go ahead, so the client may book another. */
+const UNUSED_CALL_STATUSES = ['cancelled', 'rejected', 'expired'];
+
+export class CreateBookingCommandHandler implements CommandHandler<CreateBookingCommand, CreateBookingResult> {
   private readonly bookingDomainService = new BookingDomainService(firestoreBookingRepository);
 
-  async execute(command: CreateBookingCommand): Promise<{ bookingId: string; orderId: string; amount: number; currency: string }> {
+  async execute(command: CreateBookingCommand): Promise<CreateBookingResult> {
     const { bookingData, userId, email } = command;
     const { lockId, ...data } = bookingData;
+
+    const offer = findSessionOffer(data.sessionType, data.durationMinutes);
+    if (!offer) {
+      throw new Error('Validation failed: this session type and length is not offered.');
+    }
 
     const therapistDoc = await adminDb.collection('therapists').doc(data.therapistId).get();
     if (!therapistDoc.exists) {
@@ -68,12 +87,13 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
       throw new Error(`Cannot book further than ${BOOKING_WINDOW_DAYS} days in advance.`);
     }
 
-    const isWithinAvailability = await SlotReservationService.isSlotInTherapistAvailability(
+    const slotTimes = await SlotReservationService.planSessionSlots(
       data.therapistId,
       data.date,
-      data.time
+      data.time,
+      offer.minutes
     );
-    if (!isWithinAvailability) {
+    if (!slotTimes) {
       throw new Error("The selected slot is outside the therapist's scheduled hours or overrides.");
     }
 
@@ -82,8 +102,24 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
 
     const rawSessionMode = data.sessionMode?.toLowerCase();
     const normalizedSessionMode = rawSessionMode === 'in_person' ? 'in_person' : 'online';
-    const amount = calculateBookingPrice(data.sessionMode, therapistDoc.data());
+    const amount = priceForOffer(offer, data.sessionMode, therapistDoc.data());
     const currency = 'INR';
+    const isFree = amount === 0;
+
+    if (isFree) {
+      const earlier = await firestoreBookingRepository.findByClient({
+        uid: userId && userId !== 'guest' ? userId : undefined,
+        email,
+      });
+      if (earlier.some((b) => b.sessionType === offer.type && b.paymentAmount === 0 && !UNUSED_CALL_STATUSES.includes(b.status))) {
+        throw new Error(FREE_CALL_USED_MESSAGE);
+      }
+    }
+
+    const furtherSlots = slotTimes.filter((time) => time !== data.time).map((time) => ({
+      time,
+      ref: adminDb.collection('locked_slots').doc(SlotReservationService.getSlotId(data.therapistId, data.date, time)),
+    }));
 
     const holdExpiresAtDate = new Date(Date.now() + SLOT_HOLD_MS);
     const newBookingId = firestoreBookingRepository.generateId();
@@ -93,6 +129,9 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
 
     await adminDb.runTransaction(async (t) => {
       const doc = await t.get(slotRef);
+      const furtherDocs = [];
+      for (const slot of furtherSlots) furtherDocs.push(await t.get(slot.ref));
+
       if (doc.exists) {
         const slotData = doc.data();
         let isExpired = false;
@@ -133,6 +172,12 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
                   expiresAt: Timestamp.fromDate(extendedHold),
                   updatedAt: FieldValue.serverTimestamp()
                 });
+                furtherDocs
+                  .filter((further) => further.data()?.bookingId === slotData.bookingId)
+                  .forEach((further) => t.update(further.ref, {
+                    expiresAt: Timestamp.fromDate(extendedHold),
+                    updatedAt: FieldValue.serverTimestamp()
+                  }));
                 t.update(existingDoc.ref, {
                   holdExpiresAt: extendedHold,
                   updatedAt: FieldValue.serverTimestamp()
@@ -159,7 +204,7 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
             .where('date', '==', data.date)
             .where('status', '==', 'confirmed')
         );
-        const matchingDoc = (existingConfirmedQuery?.docs || []).find(d => typeof d.data === 'function' && d.data().time === data.time);
+        const matchingDoc = (existingConfirmedQuery?.docs || []).find(d => typeof d.data === 'function' && (d.data().slotTimes ?? [d.data().time]).includes(data.time));
         if (matchingDoc) {
           t.set(slotRef, {
             therapistId: data.therapistId,
@@ -174,18 +219,35 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
         }
       }
 
+      for (const further of furtherDocs) {
+        if (!further.exists) continue;
+        const held = further.data() || {};
+        const expires = held.expiresAt?.toDate?.() ?? (held.expiresAt ? new Date(held.expiresAt) : null);
+        if (held.status === 'booked' || held.isPermanent) {
+          throw new Error('This slot is already booked and confirmed.');
+        }
+        if (expires && expires < new Date()) continue;
+        if (held.bookingId) throw new Error('This slot is already booked.');
+        if (held.lockId && lockId && held.lockId !== lockId) {
+          throw new Error('This slot is currently reserved by another user.');
+        }
+      }
+
       const activeLockId = lockId || crypto.randomUUID();
-      t.set(slotRef, {
-        therapistId: data.therapistId,
-        date: data.date,
-        time: data.time,
-        userId: userId || email,
-        lockId: activeLockId,
-        bookingId: newBookingId,
-        expiresAt: holdExpiresAtDate,
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp()
-      });
+      for (const slot of [{ ref: slotRef, time: data.time }, ...furtherSlots]) {
+        t.set(slot.ref, {
+          therapistId: data.therapistId,
+          date: data.date,
+          time: slot.time,
+          userId: userId || email,
+          lockId: activeLockId,
+          bookingId: newBookingId,
+          // Nothing to wait for on a free call: its slot is booked straight away.
+          ...(isFree ? { status: 'booked', isPermanent: true } : { expiresAt: holdExpiresAtDate }),
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp()
+        });
+      }
 
       // `data.age` arrives already parsed and range-checked by `bookingSchema.age`
       // (an out-of-range or non-integer age fails the request at the boundary), so
@@ -201,16 +263,35 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
         // Follow-up linkage: validated + authorized upstream (therapist-owned,
         // completed source session) before the command is constructed.
         ...(data.previousBookingId ? { previousBookingId: data.previousBookingId } : {}),
+        sessionType: offer.type,
+        durationMinutes: offer.minutes,
+        ...(slotTimes.length > 1 ? { slotTimes } : {}),
         status: 'draft',
         paymentStatus: 'pending',
         paymentAmount: amount,
         paymentCurrency: currency,
-        holdExpiresAt: holdExpiresAtDate,
+        ...(isFree ? {} : { holdExpiresAt: holdExpiresAtDate }),
         bookingToken,
         sessionMode: normalizedSessionMode,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp()
       });
+
+      if (isFree) {
+        booking.awaitPayment({ skipEventBus: true });
+        await this.bookingDomainService.confirmPayment(booking, FieldValue.serverTimestamp(), undefined, t, { source: 'free' });
+        t.set(adminDb.collection('audit_logs').doc(), {
+          eventType: 'BOOKING_CONFIRMED',
+          bookingId: newBookingId,
+          therapistId: data.therapistId,
+          date: data.date,
+          time: data.time,
+          source: 'free',
+          timestamp: FieldValue.serverTimestamp(),
+          details: `Free discovery call ${newBookingId} confirmed without payment`
+        });
+        return;
+      }
 
       await this.bookingDomainService.awaitPayment(booking, t);
 
@@ -243,6 +324,15 @@ export class CreateBookingCommandHandler implements CommandHandler<CreateBooking
 
     if (existingBookingResult) {
       return existingBookingResult;
+    }
+
+    if (isFree) {
+      // Creates the calendar event, which sends the confirmation email. Awaited so
+      // the function stays alive for it; the outbox cron retries a failure.
+      await OutboxProcessor.processEvent(generateDeterministicEventId('booking', newBookingId, 'confirmed')).catch((err) => {
+        logger.error('BOOKING', 'Outbox processing error after free booking', err, { bookingId: newBookingId });
+      });
+      return { bookingId: newBookingId, orderId: '', amount, currency, confirmed: true };
     }
 
     let orderId = '';

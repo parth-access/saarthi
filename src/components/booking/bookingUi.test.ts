@@ -3,8 +3,9 @@ import {
   formatTime12h,
   slotTone,
   composePhone,
-  SESSION_PRICE_DISPLAY,
-  CONFIRM_CTA_LABEL,
+  confirmCtaLabelFor,
+  sessionPriceDisplayFor,
+  startingPriceDisplayFor,
   DEFAULT_DIAL_CODE,
   DIAL_CODES,
   STEP_LABELS,
@@ -67,9 +68,18 @@ describe('composePhone', () => {
 });
 
 describe('booking display constants', () => {
-  it('exposes a single price source that the CTA reuses', () => {
-    expect(SESSION_PRICE_DISPLAY).toBe('₹1,500');
-    expect(CONFIRM_CTA_LABEL).toContain(SESSION_PRICE_DISPLAY);
+  it('shows the price of the chosen session, and the CTA reuses it', () => {
+    expect(sessionPriceDisplayFor(null, 'Relationship', 90)).toBe('₹5,000');
+    expect(confirmCtaLabelFor(null, 'Relationship', 90)).toBe('Confirm & Pay ₹5,000');
+  });
+
+  it('never asks to pay for the free discovery call', () => {
+    expect(sessionPriceDisplayFor(null, 'Discovery Call', 15)).toBe('Free');
+    expect(confirmCtaLabelFor(null, 'Discovery Call', 15)).toBe('Confirm Free Call');
+  });
+
+  it('starts "From" the cheapest full session, not a discovery call', () => {
+    expect(startingPriceDisplayFor(null)).toBe('₹999');
   });
 
   it('defaults the dial code to +91 and includes it in the list', () => {

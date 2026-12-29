@@ -15,6 +15,7 @@
  *  - no manage-booking token is rendered anywhere.
  */
 
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import * as React from 'react';
 import Link from 'next/link';
 import { RotateCcw, Star, Video } from 'lucide-react';
@@ -26,7 +27,7 @@ import { useJoinSession } from '@/hooks/useJoinSession';
 import {
   formatSessionDate,
   formatSessionTimeRange,
-  SESSION_DURATION_LABEL,
+  durationLabel,
 } from '@/lib/sessionDisplay';
 import { formatTimestamp, statusBadgeFor } from './bookingDetailPresentation';
 import type { Booking } from '@/types';
@@ -75,8 +76,8 @@ export function TherapistBookingDetailView({
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">
-              {formatSessionDate(booking.date)} · {formatSessionTimeRange(booking.time)} (
-              {SESSION_DURATION_LABEL})
+              {formatSessionDate(booking.date)} · {formatSessionTimeRange(booking.time, sessionMinutes(booking))} (
+              {durationLabel(booking)})
             </p>
             <h2 className="mt-0.5 truncate text-lg font-semibold text-primary">
               {booking.name || 'Name not recorded'}
@@ -123,8 +124,8 @@ export function TherapistBookingDetailView({
         <Card title="Session">
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
             <Field label="Date" value={formatSessionDate(booking.date)} />
-            <Field label="Time" value={formatSessionTimeRange(booking.time)} />
-            <Field label="Duration" value={SESSION_DURATION_LABEL} />
+            <Field label="Time" value={formatSessionTimeRange(booking.time, sessionMinutes(booking))} />
+            <Field label="Duration" value={durationLabel(booking)} />
             <Field label="Type" value={booking.sessionType} />
             <Field
               label="Mode"

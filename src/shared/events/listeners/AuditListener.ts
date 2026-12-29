@@ -52,6 +52,10 @@ export function registerAuditListeners(eventBus: any) {
     const actorId = booking.userId || 'system';
 
     await auditService.logEvent('BOOKING_UPDATED', { status: 'confirmed', source }, actorId, bookingId);
+    if (source === 'free') {
+      await logBookingSubCollectionAudit(bookingId, 'confirmed', 'Free discovery call confirmed; no payment needed.');
+      return;
+    }
     await auditService.logEvent('PAYMENT_SUCCESS', { amount: booking.paymentAmount, currency: booking.paymentCurrency, source }, actorId, bookingId);
 
     const detailMsg = source === 'webhook' 

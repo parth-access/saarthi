@@ -23,21 +23,25 @@ function time12h(time: string): string {
 let ipCounter = 0;
 
 /** Therapist → session type → date → slot. Leaves the page on Details. */
-export async function pickSlot(page: Page, time: string) {
+export async function pickSlot(page: Page, time: string, session: RegExp = /^Individual Therapy/) {
+  await openSlots(page, session);
+  await page.getByRole('button', { name: `Select ${time12h(time)}` }).click();
+  await expect(page.locator('#booking-name')).toBeVisible();
+}
+
+/** Therapist → session type → date. Leaves the page on the slot grid. */
+export async function openSlots(page: Page, session: RegExp) {
   // Each simulated customer gets its own client address, as real customers
   // do, so the per-IP booking rate limit (5 a minute) never trips the suite.
   ipCounter += 1;
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': `198.51.100.${(ipCounter % 250) + 1}` });
   await page.goto('/book');
   await page.getByRole('button', { name: new RegExp(THERAPIST.name) }).click();
-  await page.getByRole('button', { name: /Individual/ }).click();
+  await page.getByRole('button', { name: session }).click();
 
   const { dayNum, monthShort } = bookingDate();
   await page.getByRole('button', { name: new RegExp(`, ${dayNum} ${monthShort}$`) }).click();
   await page.getByRole('button', { name: /Find Slots/ }).click();
-
-  await page.getByRole('button', { name: `Select ${time12h(time)}` }).click();
-  await expect(page.locator('#booking-name')).toBeVisible();
 }
 
 /** Details form → Review. */

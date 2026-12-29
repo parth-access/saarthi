@@ -4,6 +4,8 @@ import { bookingSchema } from '@/server/validators/bookingValidators';
 import { logger } from '../../_lib/logger';
 import { adminAuth } from '@/lib/firebase/admin';
 import { getClientIp, checkRateLimit } from '../../_lib/rateLimit';
+import { checkDistributedRateLimit } from '../../_lib/distributedRateLimit';
+import { findSessionOffer, FREE_CALL_USED_MESSAGE } from '@/shared/booking/sessionOffers';
 
 export async function POST(request: Request) {
   try {
@@ -33,6 +35,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Validation failed', details: parsed.error.format() }, { status: 400 });
     }
 
+    // Nothing is paid to hold a free call's slot, so one visitor could otherwise
+    // fill a therapist's calendar under made-up email addresses.
+    if (findSessionOffer(parsed.data.sessionType, parsed.data.durationMinutes)?.price === 0) {
+      const freeCheck = await checkDistributedRateLimit(clientIp, 'free_call_create', 3, 24 * 60 * 60_000);
+      if (!freeCheck.success) {
+        return NextResponse.json({ error: 'Too many free calls requested today. Please try again tomorrow or contact us.' }, { status: 429 });
+      }
+    }
+
     // The booking's client identity is exactly what the person booking typed
     // in, normalized. The authenticated account contributes OWNERSHIP (the uid
     // below), never identity: a signed-in therapist or client may book with
@@ -60,7 +71,8 @@ export async function POST(request: Request) {
       bookingId: result.bookingId,
       orderId: result.orderId,
       amount: result.amount,
-      currency: result.currency
+      currency: result.currency,
+      confirmed: result.confirmed === true
     }, { status: 201 });
 
   } catch (error) {
@@ -73,6 +85,9 @@ export async function POST(request: Request) {
     let status = 500;
 
     if (rawMsg.includes('already booked') || rawMsg.includes('reserved by another user') || rawMsg.includes('unavailable')) {
+      clientMsg = rawMsg;
+      status = 409;
+    } else if (rawMsg === FREE_CALL_USED_MESSAGE) {
       clientMsg = rawMsg;
       status = 409;
     } else if (rawMsg.includes('not currently bookable')) {

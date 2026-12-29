@@ -14,7 +14,9 @@ export const SLOT_HOLD_MS = 10 * 60 * 1000;
 export const CHECKOUT_TIMEOUT_SECONDS = SLOT_HOLD_MS / 1000 - 60;
 
 /**
- * Counselling session length in minutes. The Google Calendar event builder uses
+ * Standard counselling session length in minutes. Offers can be shorter or
+ * longer (`shared/booking/sessionOffers`); read a booking's own length with
+ * `sessionMinutes(booking)`. The Google Calendar event builder uses
  * the same 45-minute block (googleCalendarService.ts) — this constant is the
  * shared source for user-facing "start–end" and duration display. It is NOT the
  * slot-generation interval (that is configured per therapist and is separate);

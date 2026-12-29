@@ -124,7 +124,8 @@ export class FailPaymentCommandHandler implements CommandHandler<FailPaymentComm
           booking.therapistId,
           booking.date,
           booking.time,
-          bookingId
+          bookingId,
+          booking.slotTimes
         );
 
         return { booking, pinRelease };

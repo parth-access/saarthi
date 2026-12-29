@@ -27,6 +27,7 @@
  * document would be invisible to this list — the lookup path (by id, email or
  * phone) has no such constraint and is the way to reach one.
  */
+import { sessionMinutes } from '@/shared/booking/sessionOffers';
 import type { BookingStatus, PaymentStatus } from '@/types';
 
 /* ------------------------------------------------------------------ *
@@ -471,6 +472,7 @@ export interface AdminBookingRow {
   readonly date: string;
   readonly time: string;
   readonly sessionType: string;
+  readonly durationMinutes: number;
   readonly sessionMode: string | null;
   /** Rupees — the unit `booking.paymentAmount` is stored in. `null` if unset. */
   readonly amountRupees: number | null;
@@ -494,6 +496,7 @@ export interface AdminBookingSource {
   date?: string;
   time?: string;
   sessionType?: string;
+  durationMinutes?: number;
   sessionMode?: string;
   paymentAmount?: number;
   paymentCurrency?: string;
@@ -556,6 +559,7 @@ export function toAdminBookingRow(booking: AdminBookingSource): AdminBookingRow 
     date: booking.date ?? '',
     time: booking.time ?? '',
     sessionType: booking.sessionType ?? '',
+    durationMinutes: sessionMinutes(booking),
     sessionMode: booking.sessionMode ?? null,
     amountRupees: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
     currency: booking.paymentCurrency ?? null,

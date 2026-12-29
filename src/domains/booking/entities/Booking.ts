@@ -13,6 +13,10 @@ export class Booking {
   age?: number;
   date!: string;
   time!: string;
+  /** Session length; absent on older bookings, which are all 45 minutes. */
+  durationMinutes?: number;
+  /** Every slot start the session fills, when it is longer than one slot. Absent: just `time`. */
+  slotTimes?: string[];
   sessionType!: string;
   message!: string;
   status!: BookingStatus;

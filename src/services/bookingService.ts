@@ -19,11 +19,11 @@ async function fetchWithAuth(url: string, options: RequestInit = {}) {
 }
 
 export const bookingService = {
-  lockSlot: async (therapistId: string, date: string, time: string) => {
+  lockSlot: async (therapistId: string, date: string, time: string, durationMinutes?: number) => {
     try {
       return await fetchWithAuth('/api/bookings/lock-slot', {
         method: 'POST',
-        body: JSON.stringify({ therapistId, date, time })
+        body: JSON.stringify({ therapistId, date, time, durationMinutes })
       });
     } catch (err) {
       logger.error('BOOKING', 'Lock slot failed', err);

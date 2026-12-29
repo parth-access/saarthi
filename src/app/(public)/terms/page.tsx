@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
-  const lastUpdated = "November 28, 2026";
+  const lastUpdated = "December 29, 2026";
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -119,7 +119,7 @@ export default function TermsPage() {
             <section className="space-y-3">
               <h2 className="text-xl sm:text-2xl font-serif font-bold text-primary">4. Pricing &amp; Payment Processing</h2>
               <p>
-                Session pricing (e.g. ₹1,500 per 45-minute individual session) is displayed during booking. All payments are processed securely through Razorpay prior to session confirmation. Prices are subject to change, but existing confirmed bookings will not be retroactively modified.
+                Session pricing (e.g. ₹1,499 per 45-minute individual session) is displayed during booking. All payments are processed securely through Razorpay prior to session confirmation. Prices are subject to change, but existing confirmed bookings will not be retroactively modified.
               </p>
             </section>
 
