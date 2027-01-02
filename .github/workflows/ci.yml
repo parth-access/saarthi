@@ -39,8 +39,29 @@ jobs:
       - name: Tests
         run: npm test
 
+  # `next build` rather than `npm run build`: that script type-checks and lints
+  # first, which the Quality Checks job already does. next.config.ts skips both
+  # inside the build itself, so keep them there.
+  build:
+    name: Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Production build
-        run: npm run build
+        run: npx next build
+
   firestore-rules:
     name: Firestore Rules
     runs-on: ubuntu-latest
@@ -75,7 +96,13 @@ jobs:
         run: npm run test:rules
 
   booking-e2e:
-    name: Booking E2E
+    name: Booking E2E (${{ matrix.shard }}/3)
+    # Each shard has its own emulator, fake Razorpay and app, so the spec files
+    # can run side by side even though they reset shared state.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     # No secrets: the suite runs against the Firestore emulator (a demo-
     # project) and a local fake Razorpay, with made-up test keys from
@@ -109,16 +136,16 @@ jobs:
         run: npm ci
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Booking E2E (Playwright)
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
