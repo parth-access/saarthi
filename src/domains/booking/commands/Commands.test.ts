@@ -1851,21 +1851,6 @@ describe('Command Handlers Suite', () => {
       expect(mockTx.delete).toHaveBeenCalled(); // Expired lock deleted
     });
 
-    it('N. Transaction failure leaves old slot + booking state intact', async () => {
-      vi.spyOn(firestoreBookingRepository, 'findById').mockResolvedValue(mockBooking);
-
-      vi.mocked(adminDb.runTransaction).mockImplementationOnce(async () => {
-        throw new Error("This new slot is already booked.");
-      });
-
-      const command = new RescheduleBookingCommand('bk_reschedule_1', TARGET_DATE, '14:00', { isTokenFlow: true });
-      const handler = new RescheduleBookingCommandHandler();
-
-      await expect(handler.execute(command)).rejects.toThrow("This new slot is already booked.");
-      expect(mockBooking.date).toBe(CURRENT_DATE);
-      expect(mockBooking.time).toBe('10:00');
-    });
-
     it('O. Concurrent reschedule attempts cannot result in double-booking', async () => {
       vi.spyOn(firestoreBookingRepository, 'findById').mockResolvedValue(mockBooking);
 

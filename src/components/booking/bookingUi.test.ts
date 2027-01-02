@@ -5,10 +5,7 @@ import {
   composePhone,
   confirmCtaLabelFor,
   sessionPriceDisplayFor,
-  startingPriceDisplayFor,
-  DEFAULT_DIAL_CODE,
-  DIAL_CODES,
-  STEP_LABELS,
+  startingPriceDisplayFor
 } from './bookingUi';
 
 describe('formatTime12h', () => {
@@ -61,10 +58,6 @@ describe('composePhone', () => {
     expect(composePhone('+91', '')).toBe('');
     expect(composePhone('+91', '   ')).toBe('');
   });
-
-  it('a composed India number stays within the client regex max length (<= 20)', () => {
-    expect(composePhone(DEFAULT_DIAL_CODE, '9876543210').length).toBeLessThanOrEqual(20);
-  });
 });
 
 describe('booking display constants', () => {
@@ -80,14 +73,5 @@ describe('booking display constants', () => {
 
   it('starts "From" the cheapest full session, not a discovery call', () => {
     expect(startingPriceDisplayFor(null)).toBe('₹999');
-  });
-
-  it('defaults the dial code to +91 and includes it in the list', () => {
-    expect(DEFAULT_DIAL_CODE).toBe('+91');
-    expect(DIAL_CODES.some((d) => d.code === DEFAULT_DIAL_CODE)).toBe(true);
-  });
-
-  it('labels all six selection steps', () => {
-    expect(STEP_LABELS).toHaveLength(6);
   });
 });

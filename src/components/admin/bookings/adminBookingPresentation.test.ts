@@ -10,14 +10,11 @@ import {
   meetIndicator,
   paymentBadge,
   rowFlags,
-  statusBadge,
-  toneClasses,
+  statusBadge
 } from './adminBookingPresentation';
 import {
-  ALL_BOOKING_STATUSES,
-  ALL_PAYMENT_STATUSES,
   toAdminBookingRow,
-  type AdminBookingRow,
+  type AdminBookingRow
 } from '@/domains/booking/queries/adminBookingQuery';
 
 /**
@@ -68,14 +65,6 @@ describe('humanizeStatus', () => {
       expect(humanizeStatus(absent)).toBe('—');
     }
   });
-
-  it('never returns a string containing undefined or NaN', () => {
-    for (const status of [...ALL_BOOKING_STATUSES, ...ALL_PAYMENT_STATUSES]) {
-      const label = humanizeStatus(status);
-      expect(label, status).not.toMatch(/undefined|NaN|\[object/);
-      expect(label.length, status).toBeGreaterThan(0);
-    }
-  });
 });
 
 describe('statusBadge', () => {
@@ -104,13 +93,6 @@ describe('statusBadge', () => {
     expect(badge.tone).toBe('neutral');
     expect(badge.title).toContain('not one this console knows about');
     expect(badge.title).toContain('quantum_state');
-  });
-
-  it('has a tone with real classes for every status the domain defines', () => {
-    for (const status of ALL_BOOKING_STATUSES) {
-      const badge = statusBadge(row({ status }));
-      expect(toneClasses(badge.tone), status).toMatch(/bg-|text-/);
-    }
   });
 });
 

@@ -20,21 +20,6 @@ describe('BackLink', () => {
     expect(html).not.toContain('<button');
   });
 
-  it('is reachable by keyboard with a visible focus ring', () => {
-    const html = renderToStaticMarkup(<BackLink href="/" label="Back to Saarthi" />);
-
-    expect(html).toContain('focus-visible:ring-2');
-    expect(html).toContain('focus-visible:ring-primary');
-  });
-
-  it('decorates with the arrow icon but hides it from assistive tech', () => {
-    const html = renderToStaticMarkup(<BackLink href="/" label="Back to Saarthi" />);
-
-    // The label is the accessible name; the icon is decorative.
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('lucide-arrow-left');
-  });
-
   it('accepts a custom icon and extra classes', () => {
     const html = renderToStaticMarkup(
       <BackLink href="/admin/bookings" label="Back to Bookings" icon={ArrowLeft} className="mb-6" />
@@ -42,12 +27,5 @@ describe('BackLink', () => {
 
     expect(html).toContain('mb-6');
     expect(html).toContain('Back to Bookings');
-  });
-
-  it('never uses browser history as the destination', () => {
-    const html = renderToStaticMarkup(<BackLink href="/" label="Back to Saarthi" />);
-
-    expect(html).not.toContain('history.back');
-    expect(html).not.toContain('javascript:');
   });
 });

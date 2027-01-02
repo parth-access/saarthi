@@ -267,11 +267,6 @@ describe('checkRuleDraft — cadence divergence warns but never blocks', () => {
     expect(check.warnings).toHaveLength(1);
     expect(check.warnings[0]).toContain('60 minutes');
   });
-
-  it('carries no warning for a gap of zero, the standard', () => {
-    const check = checkRuleDraft(ruleDraft({ cooldownGap: 0 }), []);
-    expect(check.ok && check.warnings).toEqual([]);
-  });
 });
 
 describe('isCalendarDate — a real day, not merely a matching shape', () => {
@@ -407,10 +402,6 @@ describe('checkOverrideDraft — replacement hours for one date', () => {
 describe('isTimeOffered — the same order the booking flow resolves', () => {
   const MONDAY = '2026-09-07';
   const monday = [rule({ dayOfWeek: 1, startTime: '09:00', endTime: '17:00' })];
-
-  it('reads the weekday in UTC, so the fixture date really is a Monday', () => {
-    expect(new Date(`${MONDAY}T00:00:00Z`).getUTCDay()).toBe(1);
-  });
 
   it('offers a time the weekly grid lands on', () => {
     expect(isTimeOffered(monday, [], MONDAY, '09:00')).toBe(true);

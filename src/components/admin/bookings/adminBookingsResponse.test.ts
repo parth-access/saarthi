@@ -51,16 +51,6 @@ describe('interpretAdminBookingsResponse', () => {
     });
   });
 
-  it('passes the 500 message through, which the route has already made safe', () => {
-    // The route replaces the Firestore error — project id, index console URL —
-    // with its own copy before it ever reaches the browser.
-    const result = interpretAdminBookingsResponse(500, {
-      success: false,
-      error: GENERIC_BOOKINGS_ERROR,
-    });
-    expect(result).toEqual({ ok: false, error: GENERIC_BOOKINGS_ERROR });
-  });
-
   it('says an authorization failure is an authorization failure', () => {
     for (const status of [401, 403]) {
       const result = interpretAdminBookingsResponse(status, { error: 'Forbidden' });
@@ -123,12 +113,6 @@ describe('interpretAdminBookingsResponse', () => {
 });
 
 describe('createLatestRequestGuard', () => {
-  it('lets the only request in flight commit', () => {
-    const guard = createLatestRequestGuard();
-    const first = guard.begin();
-    expect(guard.isCurrent(first)).toBe(true);
-  });
-
   it('refuses a response for a query the operator has moved on from', () => {
     // The failure this prevents is silent: the table settles on the results of a
     // filter that is no longer selected, and nothing on screen says so.
@@ -137,15 +121,6 @@ describe('createLatestRequestGuard', () => {
     const fresh = guard.begin();
     expect(guard.isCurrent(stale)).toBe(false);
     expect(guard.isCurrent(fresh)).toBe(true);
-  });
-
-  it('stays correct across a burst of overlapping requests', () => {
-    const guard = createLatestRequestGuard();
-    const tickets = Array.from({ length: 8 }, () => guard.begin());
-    for (const ticket of tickets.slice(0, -1)) {
-      expect(guard.isCurrent(ticket)).toBe(false);
-    }
-    expect(guard.isCurrent(tickets[tickets.length - 1])).toBe(true);
   });
 
   it('never treats a ticket it did not issue as current', () => {

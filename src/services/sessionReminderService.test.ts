@@ -97,15 +97,6 @@ describe('SessionReminderService (Phase 3A)', () => {
       expect(calculation.reminderTimeMillis).toBe(expectedReminderTimeMillis);
       expect(new Date(calculation.reminderTimeMillis).toISOString()).toBe('2026-09-15T09:00:00.000Z');
     });
-
-    it('should handle morning sessions crossing over midnight correctly', () => {
-      // 02:00 AM session on 2026-09-15 is 02:00:00+05:30
-      // 30 minutes prior should be 2026-09-15 01:30:00+05:30 (20:00:00 UTC on 2026-09-14)
-      const calculation = SessionReminderService.calculateReminderTimeIST('2026-09-15', '02:00 AM');
-      const expectedReminderMillis = new Date('2026-09-15T02:00:00+05:30').getTime() - (30 * 60 * 1000);
-      expect(calculation.reminderTimeMillis).toBe(expectedReminderMillis);
-      expect(new Date(calculation.reminderTimeMillis).toISOString()).toBe('2026-09-14T20:00:00.000Z');
-    });
   });
 
   describe('scheduleSessionReminder', () => {

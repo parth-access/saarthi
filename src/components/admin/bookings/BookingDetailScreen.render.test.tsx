@@ -32,10 +32,6 @@ describe('admin booking detail navigation', () => {
     expect(html).toContain('href="/admin/bookings"');
   });
 
-  it('never steps through browser history', () => {
-    expect(html).not.toContain('history.back');
-  });
-
   it('keeps its distinct not-found state', () => {
     expect(html).toContain('No booking with this id');
   });

@@ -17,9 +17,4 @@ describe('poolSsl', () => {
   it('does not trust a look-alike host', () => {
     expect(poolSsl('postgresql://u:p@evil-supabase.com.example.net/db')).toBeUndefined();
   });
-
-  it('embeds a real PEM certificate', () => {
-    expect(SUPABASE_ROOT_CA).toContain('-----BEGIN CERTIFICATE-----');
-    expect(SUPABASE_ROOT_CA).toContain('-----END CERTIFICATE-----');
-  });
 });

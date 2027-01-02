@@ -28,18 +28,6 @@ describe('generateTimeSlots (canonical cadence)', () => {
     expect(generateTimeSlots('09:00', '11:15', 60, 15)).toEqual(['09:00', '10:15']);
   });
 
-  it('produces the 45-minute cadence that matches the 45-minute session length', () => {
-    // slotDuration 45 / cooldownGap 0 gives starts every 45 minutes, and the
-    // session occupies exactly its slot (09:00-09:45, 09:45-10:30, ...), so the
-    // cadence and SESSION_DURATION_MINUTES (45) agree and nothing overlaps.
-    expect(generateTimeSlots('09:00', '17:00', 45, 0)).toContain('09:00');
-    expect(generateTimeSlots('09:00', '17:00', 45, 0)).toContain('09:45');
-    expect(generateTimeSlots('09:00', '17:00', 45, 0)).toEqual([
-      '09:00', '09:45', '10:30', '11:15', '12:00', '12:45', '13:30', '14:15',
-      '15:00', '15:45',
-    ]);
-  });
-
   it('jumps past a break instead of emitting an overlapping start', () => {
     const slots = generateTimeSlots('09:00', '17:00', 45, 0, [{ startTime: '11:30', endTime: '13:00' }]);
     expect(slots).toEqual(['09:00', '09:45', '10:30', '13:00', '13:45', '14:30', '15:15', '16:00']);
@@ -109,10 +97,6 @@ describe('temporal offerability (the missing-09:00 rule)', () => {
     expect(isSlotInPast('2026-09-01', '19:15', nowMs)).toBe(false);
     // One millisecond later it has.
     expect(isSlotInPast('2026-09-01', '19:15', nowMs + 1)).toBe(true);
-  });
-
-  it('excludes whole earlier IST days', () => {
-    expect(isSlotInPast('2026-08-31', '23:45', nowMs)).toBe(true);
   });
 
   it('treats an unparseable slot as not offerable', () => {

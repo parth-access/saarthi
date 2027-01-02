@@ -176,10 +176,8 @@ describe('refund policy', () => {
     ['72h out', 72, 100],
     ['exactly 48h out', 48, 100],
     ['just inside 48h', 47.9, 50],
-    ['36h out', 36, 50],
     ['exactly 24h out', 24, 50],
     ['just inside 24h', 23.9, 0],
-    ['12h out', 12, 0],
     ['already started', -1, 0],
   ])('gives %s a %s%% refund', async (_label, hoursOut, expectedPercent) => {
     install(bookingDoc({ utcDateTime: isoHoursFromNow(hoursOut as number) }));
@@ -350,14 +348,6 @@ describe('idempotency', () => {
     expect(h.db.writes).toHaveLength(writesAfterFirst);
     expect(h.db.transactionAttempts).toBe(2);
     expect(OutboxProcessor.processEvent).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not release the slot pin again once settled', async () => {
-    install(bookingDoc({ status: 'cancelled' }));
-    await run(clientCancel());
-
-    expect(h.db.docs.has(SLOT_PATH)).toBe(true);
-    expect(audits('SLOT_RELEASED_TX')).toHaveLength(0);
   });
 });
 

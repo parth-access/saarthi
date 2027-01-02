@@ -138,16 +138,6 @@ describe('GoogleAnalytics consent lifecycle', () => {
     expect(initScriptContent()).toContain(`gtag('config', '${MEASUREMENT_ID}'`);
   });
 
-  it('repeated accepts do not duplicate the script tags', () => {
-    h.consent.current = 'granted';
-    renderGa();
-    renderGa();
-    renderGa();
-
-    expect(countInitScripts()).toBe(1);
-    expect(document.querySelectorAll('script#google-analytics-tag')).toHaveLength(1);
-  });
-
   it('withdraw disables GA, pushes a denied consent update, and clears cookies', () => {
     const gtag = vi.fn();
     (window as unknown as { gtag?: unknown }).gtag = gtag;

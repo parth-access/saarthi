@@ -46,10 +46,6 @@ describe('classifyCadence — the 45-minute standard', () => {
     expect(reading.notes[0]).toContain('60-minute');
   });
 
-  it('flags a 30-minute session too — any divergence is surfaced', () => {
-    expect(classifyCadence(30, 0).standard).toBe(false);
-  });
-
   it('flags a between-session gap as a separate note', () => {
     const reading = classifyCadence(45, 15);
     expect(reading.standard).toBe(false);

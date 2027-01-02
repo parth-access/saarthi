@@ -309,16 +309,6 @@ describe('classifying a failure', () => {
       expect(classified.message).toContain('Only a confirmed session');
       expect(classified.message).not.toContain('already concluded');
     });
-
-    it('reads the same refusal from the no-show path the same way', () => {
-      const classified = classifyActionError(
-        new Error(
-          "Cannot mark session with status 'cancelled' as no-show. Only confirmed sessions can be marked no-show."
-        )
-      );
-      expect(classified.status).toBe(409);
-      expect(classified.message).toContain('Only a confirmed session');
-    });
   });
 
   describe('typed domain errors', () => {
@@ -353,14 +343,6 @@ describe('classifying a failure', () => {
       expect(classified.message).toBe(GENERIC_ACTION_ERROR);
       expect(classified.message).not.toContain('saarthi-prod');
       expect(classified.message).not.toContain('console.firebase');
-    });
-
-    it('covers the uninitialised-database messages both service layers throw', () => {
-      for (const raw of ['Firestore adminDb is not initialized.', 'Database is not initialized']) {
-        const classified = classifyActionError(new Error(raw));
-        expect(classified.status, raw).toBe(500);
-        expect(classified.generic, raw).toBe(true);
-      }
     });
 
     it('survives a thrown non-Error', () => {

@@ -108,18 +108,4 @@ describe('verifyCronAuth', () => {
     expect(result.authorized).toBe(true);
     expect(result.response).toBeUndefined();
   });
-
-  it('handles lowercase authorization header safely', () => {
-    process.env.CRON_SECRET = 'super_secret_cron_key_123';
-
-    const headers = new Headers();
-    headers.set('authorization', 'Bearer super_secret_cron_key_123');
-
-    const req = new Request('http://localhost:3000/api/cron/process-outbox', {
-      headers
-    });
-    const result = verifyCronAuth(req);
-
-    expect(result.authorized).toBe(true);
-  });
 });

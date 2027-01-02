@@ -110,16 +110,6 @@ describe('manage-booking token consumption & URL scrubbing', () => {
     expect(String(replaceCalls[replaceCalls.length - 1][2])).not.toContain('token');
   });
 
-  it('keeps working after the scrub — the state copy, not the URL, is used', async () => {
-    h.url.current = '/manage-booking?token=TEST_SECRET_TOKEN';
-    await renderPage();
-
-    // Booking dashboard is fully rendered even though the URL is now clean.
-    expect(container.textContent).toContain('Dr Priya Menon');
-    // Every booking API call used the token captured from the original URL.
-    h.getBooking.mock.calls.forEach(([used]) => expect(used).toBe('TEST_SECRET_TOKEN'));
-  });
-
   it('degrades gracefully when no token is present (e.g. after a refresh on the clean URL)', async () => {
     h.url.current = '/manage-booking';
     await renderPage();

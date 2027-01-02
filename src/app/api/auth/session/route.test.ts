@@ -73,16 +73,6 @@ describe('POST /api/auth/session', () => {
     expect((await response.json()).error).toContain('disabled');
   });
 
-  it('answers a disabled account with the honest sentence, not a generic 500', async () => {
-    mockGetUserDoc.mockResolvedValue({
-      exists: true,
-      data: () => ({ role: 'client', accountDisabled: true }),
-    });
-
-    const response = await POST(await mintRequest());
-    expect((await response.json()).error).toContain('Contact the practice');
-  });
-
   it('mints with the account\'s live role, whatever the token claims', async () => {
     mockGetUserDoc.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
 

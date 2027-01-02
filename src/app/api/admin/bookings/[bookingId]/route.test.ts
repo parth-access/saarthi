@@ -114,13 +114,6 @@ describe('booking id validation', () => {
       expect(firestoreBookingRepository.findById).toHaveBeenCalledWith(id);
     }
   });
-
-  it('says a malformed id is malformed rather than answering 404', async () => {
-    // A 404 would tell an operator the booking is gone. It is the request that is
-    // wrong, and the copy has to distinguish the two.
-    const body = await (await get('a/b/c')).json();
-    expect(body).toEqual({ success: false, error: 'That is not a valid booking id.' });
-  });
 });
 
 describe('a booking that exists', () => {

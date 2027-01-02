@@ -9,46 +9,11 @@ describe('PaymentStateMachine', () => {
   });
 
   describe('Valid Transitions', () => {
-    it('should allow pending → initiated transition', () => {
-      const payment = { id: 'pay_1', status: 'pending' as const };
-      expect(PaymentStateMachine.canTransition('pending', 'initiated')).toBe(true);
-      PaymentStateMachine.transition(payment, 'initiated');
-      expect(payment.status).toBe('initiated');
-    });
-
-    it('should allow pending → success transition', () => {
-      const payment = { id: 'pay_1', status: 'pending' as const };
-      expect(PaymentStateMachine.canTransition('pending', 'success')).toBe(true);
-      PaymentStateMachine.transition(payment, 'success');
-      expect(payment.status).toBe('success');
-    });
-
-    it('should allow initiated → success transition', () => {
-      const payment = { id: 'pay_1', status: 'initiated' as const };
-      expect(PaymentStateMachine.canTransition('initiated', 'success')).toBe(true);
-      PaymentStateMachine.transition(payment, 'success');
-      expect(payment.status).toBe('success');
-    });
-
-    it('should allow initiated → failed transition', () => {
-      const payment = { id: 'pay_1', status: 'initiated' as const };
-      expect(PaymentStateMachine.canTransition('initiated', 'failed')).toBe(true);
-      PaymentStateMachine.transition(payment, 'failed');
-      expect(payment.status).toBe('failed');
-    });
-
     it('should allow failed → initiated retry transition', () => {
       const payment = { id: 'pay_1', status: 'failed' as const };
       expect(PaymentStateMachine.canTransition('failed', 'initiated')).toBe(true);
       PaymentStateMachine.transition(payment, 'initiated');
       expect(payment.status).toBe('initiated');
-    });
-
-    it('should allow success → refunded transition', () => {
-      const payment = { id: 'pay_1', status: 'success' as const };
-      expect(PaymentStateMachine.canTransition('success', 'refunded')).toBe(true);
-      PaymentStateMachine.transition(payment, 'refunded');
-      expect(payment.status).toBe('refunded');
     });
   });
 

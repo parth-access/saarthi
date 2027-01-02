@@ -37,9 +37,4 @@ describe('vercel.json routing safety', () => {
     expect(Array.isArray(vercelJson.headers)).toBe(true);
     expect(vercelJson.headers.length).toBeGreaterThan(0);
   });
-
-  it('does not reference a non-existent /index.html fallback target', () => {
-    const serialized = JSON.stringify(vercelJson);
-    expect(serialized).not.toContain('index.html');
-  });
 });

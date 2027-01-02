@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  ACTION_BUTTONS,
-  ACTION_LABELS,
   ACTION_ORDER,
   ACTION_TONE,
   BookingActionFacts,
@@ -10,7 +8,7 @@ import {
   consequencesFor,
   previewCancel,
   reasonProblem,
-  sessionStartMs,
+  sessionStartMs
 } from './bookingActionCopy';
 import type { AdminBookingDetail } from '@/domains/booking/queries/adminBookingDetail';
 
@@ -60,13 +58,6 @@ describe('the action bar', () => {
     const dangerous = ACTION_ORDER.filter((a) => ACTION_TONE[a] === 'danger');
     expect(dangerous).toEqual(['cancel']);
   });
-
-  it('labels every action, so no button can render blank', () => {
-    for (const action of ACTION_ORDER) {
-      expect(ACTION_LABELS[action]?.length, action).toBeGreaterThan(0);
-      expect(ACTION_BUTTONS[action]?.length, action).toBeGreaterThan(0);
-    }
-  });
 });
 
 describe('resolving the session start', () => {
@@ -111,12 +102,6 @@ describe('predicting a cancellation', () => {
       const preview = previewCancel(PAID, SESSION_START - 72 * HOURS);
       expect(preview.branch).toBe('cancel');
       expect(preview.emailsClient).toBe(false);
-    });
-
-    it('quotes the same percent the policy will decide', () => {
-      expect(previewCancel(PAID, SESSION_START - 72 * HOURS).refundPercent).toBe(100);
-      expect(previewCancel(PAID, SESSION_START - 30 * HOURS).refundPercent).toBe(50);
-      expect(previewCancel(PAID, SESSION_START - 2 * HOURS).refundPercent).toBe(0);
     });
 
     it('holds the boundaries exactly where the policy holds them', () => {

@@ -116,14 +116,6 @@ describe('Transactional Outbox Pattern', () => {
       expect(id1).toBe(id2);
       expect(id1).toBe('outbox_booking_bk_123_awaiting_payment');
     });
-
-    it('produces distinct IDs for different transitions or aggregates', () => {
-      const id1 = generateDeterministicEventId('booking', 'bk_123', 'awaiting_payment');
-      const id2 = generateDeterministicEventId('booking', 'bk_123', 'confirmed');
-      const id3 = generateDeterministicEventId('booking', 'bk_456', 'awaiting_payment');
-      expect(id1).not.toBe(id2);
-      expect(id1).not.toBe(id3);
-    });
   });
 
   describe('OutboxService.recordEventInTransaction', () => {

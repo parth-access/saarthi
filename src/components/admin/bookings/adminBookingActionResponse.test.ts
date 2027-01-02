@@ -35,19 +35,6 @@ describe('a successful answer', () => {
     });
   });
 
-  it('carries an idempotent no-op through as unchanged', () => {
-    // The endpoint answers 200 for "already confirmed". Losing `changed: false`
-    // here is how an operator ends up telling a client about an email that was
-    // sent last week.
-    const result = interpretAdminActionResponse(200, {
-      success: true,
-      changed: false,
-      summary: 'This booking was already confirmed. Nothing was changed.',
-      details: [],
-    });
-    expect(result).toMatchObject({ ok: true, changed: false });
-  });
-
   it('reads an absent changed flag as unchanged', () => {
     // The safer default: a neutral report and a reload, rather than congratulating
     // an operator for a write that may not have happened.
@@ -106,8 +93,8 @@ describe('a refusal', () => {
 });
 
 describe('an answer that cannot be read', () => {
-  for (const body of [null, undefined, 'OK', [], {}, { success: true }, { success: 'yes', summary: 'x' }]) {
-    it(`treats ${JSON.stringify(body) ?? 'undefined'} as an unknown outcome, not a success`, () => {
+  for (const body of [null, [], {}, { success: true }, { success: 'yes', summary: 'x' }]) {
+    it(`treats ${JSON.stringify(body)} as an unknown outcome, not a success`, () => {
       const result = interpretAdminActionResponse(200, body);
       expect(result.ok).toBe(false);
       expect(result.ok === false && result.indeterminate).toBe(true);

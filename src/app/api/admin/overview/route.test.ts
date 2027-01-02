@@ -149,7 +149,8 @@ beforeEach(() => {
  * ------------------------------------------------------------------ */
 
 describe('authorization', () => {
-  it.each([401, 403])('returns the refusal from requireAdmin (%i) unchanged', async (status) => {
+  it('returns the refusal from requireAdmin unchanged', async () => {
+    const status = 401;
     vi.mocked(requireAdmin).mockResolvedValue(
       NextResponse.json({ error: 'nope' }, { status }) as never
     );

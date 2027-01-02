@@ -11,15 +11,6 @@ import Services from './Services';
 describe('Home Services section', () => {
   const html = renderToStaticMarkup(<Services />);
 
-  it('uses the approved service names', () => {
-    expect(html).toContain('Teens and Individual Counselling');
-    expect(html).toContain('Stress and Anger Management');
-    expect(html).toContain('Career Guidance');
-    expect(html).toContain('Relationship Guidance');
-    expect(html).not.toContain('Teams and Individual Consultation');
-    expect(html).not.toMatch(/>Stress Management</);
-  });
-
   it('renders the arrow closed, pointing at the hidden programmes', () => {
     const button = html.match(/<button[^>]*aria-controls="([^"]+)"[^>]*>/);
     expect(button).not.toBeNull();

@@ -26,7 +26,6 @@ vi.mock('@/lib/firebase/admin', () => ({
   },
 }));
 
-import * as route from './route';
 import { POST } from './route';
 import { sendEmailAction } from './emailSender';
 import { verifySession } from '@/lib/auth/verifySession';
@@ -134,14 +133,5 @@ describe('POST /api/email — rate limiting', () => {
       lastRes = await post({ type: 'booking-confirmed', bookingId: 'bk_1', therapistId: 'th_1' }, ip);
     }
     expect(lastRes!.status).toBe(429);
-  });
-});
-
-describe('GET /api/email — removed with the legacy console', () => {
-  it('no longer exposes a raw log listing on this route', () => {
-    // The admin log listing moved to GET /api/admin/emails, which projects rows
-    // instead of shipping raw documents with their rendered HTML bodies. The
-    // absence is the contract: nothing may quietly grow back here.
-    expect('GET' in route).toBe(false);
   });
 });

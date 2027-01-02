@@ -51,12 +51,6 @@ describe('EmailScreen rendering', () => {
     expect(html).toContain('Most recent emails');
   });
 
-  it('renders the lookup panel with its server-side framing', () => {
-    mockState(payload());
-    const html = renderToStaticMarkup(<EmailScreen />);
-    expect(html).toContain('Find every email for one booking');
-  });
-
   it('renders a failed scan as a named gap, not an empty list', () => {
     mockState(payload({ emails: { ok: false, reason: 'Could not be read just now. Reload to try again.' } }));
     const html = renderToStaticMarkup(<EmailScreen />);

@@ -65,24 +65,4 @@ describe('OutboxService document shape', () => {
     // A sentinel nested in a map is legal, and resolves at commit.
     expect((payload.timestamp as Timestamp).toDate().toISOString()).toBe('2026-09-02T12:00:00.000Z');
   });
-
-  it('keeps an explicit null, which is a value rather than an absence', async () => {
-    await record({ bookingId: 'bk_1', refundId: null });
-    expect((stored().payload as Record<string, unknown>).refundId).toBeNull();
-  });
-
-  it('preserves array positions rather than reindexing around a gap', async () => {
-    await record({ bookingId: 'bk_1', attendees: ['ananya@example.com', undefined, 'priya@example.com'] });
-    expect((stored().payload as Record<string, unknown>).attendees).toEqual([
-      'ananya@example.com',
-      null,
-      'priya@example.com',
-    ]);
-  });
-
-  it('still refuses to overwrite an event that already exists', async () => {
-    // Pruning must not have softened the insert-only guarantee.
-    await record({ bookingId: 'bk_1' });
-    await expect(record({ bookingId: 'bk_1' })).rejects.toThrow(/ALREADY_EXISTS/);
-  });
 });

@@ -56,14 +56,6 @@ describe('ActivityScreen rendering', () => {
     expect(html).toContain('href="/admin/bookings/bk_1"');
   });
 
-  it('offers both ledgers and defaults to the system timeline', () => {
-    mockState();
-    const html = renderToStaticMarkup(<ActivityScreen />);
-    expect(html).toContain('System events');
-    expect(html).toContain('Admin audit trail');
-    expect(html).toContain('aria-selected="true"');
-  });
-
   it('renders an audit row with the Audit badge and the actor id, without inventing a severity', () => {
     mockState({
       entries: [

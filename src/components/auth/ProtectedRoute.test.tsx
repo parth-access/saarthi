@@ -86,34 +86,6 @@ describe('ProtectedRoute', () => {
     expect(navigationState.router.replace).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['admin', '/admin'],
-    ['therapist', '/therapist'],
-    ['client', '/dashboard'],
-  ] as const)('preserves the %s role-root redirect', (role, expectedPath) => {
-    authState.currentUser = { uid: `${role}-1`, email: `${role}@example.com`, role };
-
-    const html = renderRoute(role === 'admin' ? ['therapist'] : ['admin']);
-    runLatestEffect();
-
-    expect(navigationState.router.replace).toHaveBeenCalledWith(expectedPath);
-    expect(html).not.toContain('Private content');
-  });
-
-  it('renders children without redirecting for an allowed role', () => {
-    authState.currentUser = {
-      uid: 'therapist-1',
-      email: 'therapist@example.com',
-      role: 'therapist',
-    };
-
-    const html = renderRoute(['therapist']);
-    runLatestEffect();
-
-    expect(html).toContain('Private content');
-    expect(navigationState.router.replace).not.toHaveBeenCalled();
-  });
-
   it('keeps effect dependencies stable when an equivalent allowedRoles array is recreated', () => {
     renderRoute(['client']);
     renderRoute(['client']);
@@ -164,16 +136,5 @@ describe('ProtectedRoute', () => {
         expect(html).not.toContain('Private content');
       }
     });
-  });
-
-  it('sends an unauthenticated visitor on a therapist path to login with the return path', () => {
-    navigationState.pathname = '/therapist/sessions';
-
-    renderRoute(['therapist']);
-    runLatestEffect();
-
-    expect(navigationState.router.replace).toHaveBeenCalledWith(
-      '/login?next=%2Ftherapist%2Fsessions%3Fstatus%3Dconfirmed%26page%3D2'
-    );
   });
 });

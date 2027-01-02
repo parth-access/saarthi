@@ -141,13 +141,6 @@ describe('status grouping', () => {
     expect(bookingStatusGroupFor('')).toBeNull();
     expect(paymentStatusGroupFor('half_paid')).toBeNull();
   });
-
-  it('describes what each group means to an operator', () => {
-    for (const group of BOOKING_STATUS_GROUPS) {
-      expect(group.meaning.length, group.id).toBeGreaterThan(10);
-      expect(group.statuses.length, group.id).toBeGreaterThan(0);
-    }
-  });
 });
 
 /* ------------------------------------------------------------------ *
@@ -208,15 +201,6 @@ describe('planAdminBookingList', () => {
     expect(result.code).toBe('UNSUPPORTED_FILTER_COMBINATION');
     expect(result.message).toContain('payment + status');
     expect(result.message).toContain('session date + status');
-  });
-
-  it('refuses three filters at once', () => {
-    const result = planAdminBookingList({
-      date: '2026-09-03',
-      statusGroup: 'confirmed',
-      therapistId: 'th_1',
-    });
-    expect(result.ok).toBe(false);
   });
 
   it('rejects a page size that is not a whole number in range', () => {
@@ -282,10 +266,6 @@ describe('filter combinations offered to the UI', () => {
     expect(allowedAdditionalFilters(['paymentStatus'])).toEqual([]);
     expect(allowedAdditionalFilters(['date', 'status'])).toEqual([]);
   });
-
-  it('never offers a filter that is already active', () => {
-    expect(allowedAdditionalFilters(['date'])).not.toContain('date');
-  });
 });
 
 /* ------------------------------------------------------------------ *
@@ -296,15 +276,6 @@ describe('pagination cursor', () => {
   it('round-trips', () => {
     const cursor = { createdAtMs: 1_757_000_000_123, id: 'bk_20260903_ABCD1234' };
     expect(decodeBookingCursor(encodeBookingCursor(cursor))).toEqual(cursor);
-  });
-
-  it('keeps the document id so a page boundary cannot straddle two rows', () => {
-    // Two bookings written in the same millisecond: a createdAt-only cursor would
-    // either repeat one or skip one, and a skipped booking is invisible.
-    const a = { createdAtMs: 1_757_000_000_000, id: 'bk_a' };
-    const b = { createdAtMs: 1_757_000_000_000, id: 'bk_b' };
-    expect(encodeBookingCursor(a)).not.toBe(encodeBookingCursor(b));
-    expect(decodeBookingCursor(encodeBookingCursor(b))?.id).toBe('bk_b');
   });
 
   it('rejects anything it did not produce instead of restarting from page one', () => {

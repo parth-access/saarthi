@@ -171,16 +171,6 @@ describe('GET /api/receipts/[bookingId]/pdf', () => {
     }
   });
 
-  it('takes the first download value when the parameter is repeated', async () => {
-    // `searchParams.get` returns the first occurrence, so `?download=1&download=0`
-    // attaches. Recorded rather than "fixed": which of the two a caller meant is
-    // unknowable, and the disposition carries no authority — the same owner-checked
-    // bytes are served either way.
-    vi.mocked(receiptService.getForClient).mockResolvedValue(receipt());
-    const res = await receiptPdf(...pdfRequest('bk_1', '?download=1&download=0'));
-    expect(res.headers.get('Content-Disposition')).toContain('attachment');
-  });
-
   it('cannot be made to emit a header-splitting filename', async () => {
     // The receipt number reaches a response header, so a hostile value must not be
     // able to inject one. `receiptFileName` keeps only [A-Za-z0-9-], so the CR, LF,

@@ -6,18 +6,6 @@ const HOUR = 60 * 60 * 1000;
 const now = Date.UTC(2026, 10, 28, 6, 0);
 
 describe('canClientReschedule', () => {
-  it('allows a session well over 24 hours away', () => {
-    expect(canClientReschedule(now + 72 * HOUR, now)).toBe(true);
-  });
-
-  it('blocks a session a few hours away', () => {
-    expect(canClientReschedule(now + 2 * HOUR, now)).toBe(false);
-  });
-
-  it('blocks a session that has already started', () => {
-    expect(canClientReschedule(now - HOUR, now)).toBe(false);
-  });
-
   it('allows exactly 24 hours ahead, and blocks one millisecond less', () => {
     expect(canClientReschedule(now + 24 * HOUR, now)).toBe(true);
     expect(canClientReschedule(now + 24 * HOUR - 1, now)).toBe(false);

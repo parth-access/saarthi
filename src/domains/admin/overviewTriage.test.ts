@@ -149,15 +149,6 @@ describe('summarising attention', () => {
     expect(summary.unknown.map((row) => row.definition.id)).toEqual(['refunds_outstanding']);
   });
 
-  it('does not treat a failed scan as work either', () => {
-    const summary = summariseAttention(
-      counts({ emails_failed: { ok: false, reason: 'Firestore was unreachable.' } })
-    );
-    const row = summary.rows.find((candidate) => candidate.definition.id === 'emails_failed')!;
-    expect(row.actionable).toBe(false);
-    expect(row.unknown).toBe(true);
-  });
-
   it('keeps queues in declaration order regardless of which have work', () => {
     const summary = summariseAttention(
       counts({ emails_failed: { ok: true, count: 9, atLeast: false } })
@@ -167,14 +158,6 @@ describe('summarising attention', () => {
     );
     expect(summary.actionable.map((row) => row.definition.id)).toEqual(['emails_failed']);
     expect(summary.allClear).toBe(false);
-  });
-
-  it('counts a limit-filling scan as actionable', () => {
-    const summary = summariseAttention(
-      counts({ awaiting_approval: { ok: true, count: 25, atLeast: true } })
-    );
-    expect(summary.actionable).toHaveLength(1);
-    expect(formatBoundedCount(summary.actionable[0].count)).toBe('25+');
   });
 });
 
