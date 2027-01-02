@@ -32,11 +32,12 @@ export const THERAPIST = {
 };
 
 /** A day two days ahead in IST, so it is never "today" or in the past. */
-export function bookingDate(): { iso: string; dayNum: number; monthShort: string } {
+export function bookingDate(): { iso: string; dayNum: string; monthShort: string } {
   const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000 + 2 * 24 * 60 * 60 * 1000);
   const iso = ist.toISOString().slice(0, 10);
   const monthShort = ist.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
-  return { iso, dayNum: ist.getUTCDate(), monthShort };
+  // The date buttons show a two-digit day ("04 Jan"), so the 1st to 9th need the zero.
+  return { iso, dayNum: iso.slice(8), monthShort };
 }
 
 /** One active therapist with four 45-minute slots (10:00–13:00) on bookingDate(). */
