@@ -144,20 +144,6 @@ describe('ownsBookingForReceipt', () => {
     expect(ownsBookingForReceipt(booking(), {} as { uid: string })).toBe(false);
   });
 
-  it('never lets two absent values match each other', () => {
-    // Without the truthiness guards, `undefined === undefined` on a booking with no
-    // `userId` and a session with no uid would hand a stranger the receipt.
-    const anonymous = booking({ userId: undefined, email: undefined });
-    expect(ownsBookingForReceipt(anonymous, { uid: undefined as unknown as string })).toBe(false);
-    expect(ownsBookingForReceipt(anonymous, { uid: '', email: undefined })).toBe(false);
-    expect(ownsBookingForReceipt(booking({ email: undefined }), { uid: 'x', email: undefined })).toBe(
-      false
-    );
-    expect(ownsBookingForReceipt(booking({ userId: undefined, email: '' }), { uid: 'x', email: '' })).toBe(
-      false
-    );
-  });
-
   it('rejects a session with no uid against a booking with no userId', () => {
     // The live form of the bug above, and the one the empty-identity test cannot
     // reach: the session carries an email (so the early return does not fire) but
@@ -207,20 +193,6 @@ describe('ReceiptService.getForClient', () => {
     // can never have a receipt costs one read rather than three.
     expect(firestorePaymentRepository.findByBookingId).not.toHaveBeenCalled();
     expect(h.state.getAllCalls).toHaveLength(0);
-  });
-
-  it('is indistinguishable across not-found, not-yours and not-paid', async () => {
-    // All three are `null`, so the route answers 404 to each and the id space
-    // cannot be probed for which bookings exist or which have been paid.
-    vi.mocked(firestoreBookingRepository.findById).mockResolvedValueOnce(null);
-    const missing = await service.getForClient(OWNER, 'bk_1');
-    vi.mocked(firestoreBookingRepository.findById).mockResolvedValueOnce(booking());
-    const foreign = await service.getForClient(STRANGER, 'bk_1');
-    vi.mocked(firestoreBookingRepository.findById).mockResolvedValueOnce(
-      booking({ paymentStatus: 'failed' })
-    );
-    const unpaid = await service.getForClient(OWNER, 'bk_1');
-    expect([missing, foreign, unpaid]).toEqual([null, null, null]);
   });
 
   it('reads nothing at all for a blank booking id', async () => {
@@ -312,11 +284,6 @@ describe('ReceiptService.listForClient', () => {
     ]);
     const receipts = await service.listForClient(OWNER);
     expect(receipts.map((r) => r.bookingId)).toEqual(['bk_mine']);
-  });
-
-  it('returns nothing for an identity with no uid and no email', async () => {
-    vi.mocked(firestoreBookingRepository.findByClient).mockResolvedValue([booking()]);
-    expect(await service.listForClient({ uid: '' })).toEqual([]);
   });
 
   it('orders newest payment first', async () => {

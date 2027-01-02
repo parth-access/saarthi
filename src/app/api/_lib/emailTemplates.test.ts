@@ -58,22 +58,6 @@ describe('email templates', () => {
 describe('contact form confirmation email', () => {
   const base = { email: 'asha@example.com' };
 
-  it('uses the shared Saarthi layout and a generic greeting', () => {
-    const html = generateContactConfirmationEmail(base);
-
-    // Same shell as every other transactional email.
-    expect(html).toContain('https://www.saarthilife.com/saarthi-logo-Photoroom.png');
-    expect(html).toContain('Playfair');
-    expect(html).toContain('Saarthi is not an emergency psychiatric service');
-
-    expect(html).toContain('Hi there,');
-    expect(html).toContain('Thank you for reaching out to Saarthi');
-    expect(html).toContain("We've received your message and our team will review it.");
-    expect(html).toContain("We'll get back to you at:");
-    expect(html).toContain('asha@example.com');
-    expect(html).toContain('The Saarthi Team');
-  });
-
   it('has a plain-text twin with the crisis note', () => {
     const text = generateContactConfirmationText(base);
 

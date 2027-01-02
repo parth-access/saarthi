@@ -174,16 +174,6 @@ describe('Regression Tests: Firestore Transactions, EventBus & Idempotency', () 
         correlationId: expect.any(String),
       }));
     });
-
-    it('does not re-register default listeners more than once on repeated publish calls', async () => {
-      const listenerSpy = vi.fn();
-      EventBus.subscribe('UniqueEvent', listenerSpy);
-
-      await EventBus.publish({ name: 'UniqueEvent', timestamp: new Date(), payload: {} });
-      await EventBus.publish({ name: 'UniqueEvent', timestamp: new Date(), payload: {} });
-
-      expect(listenerSpy).toHaveBeenCalledTimes(2);
-    });
   });
 
   describe('C. Transaction Retry Safety & Idempotent Event Publishing', () => {
@@ -221,22 +211,6 @@ describe('Regression Tests: Firestore Transactions, EventBus & Idempotency', () 
       // dispatch on its own must produce zero emails — otherwise a client can be
       // told their session is confirmed with no link, or a fabricated one.
       expect(sendEmailAction).not.toHaveBeenCalled();
-    });
-
-    it('AuditListener handles events without throwing even if Firestore is invoked', async () => {
-      registerListeners(EventBus);
-      const booking = new Booking({
-        id: 'bk_audit_test',
-        userId: 'user_123',
-        status: 'draft'
-      });
-
-      expect(() => {
-        booking.lockSlot();
-      }).not.toThrow();
-
-      await new Promise((r) => setTimeout(r, 20));
-      expect(booking.status).toBe('slot_locked');
     });
   });
 

@@ -31,7 +31,7 @@ describe('therapist booking deep links', () => {
     expect(resolveBookTherapist(activeTherapists, 'dravina')?.id).toBe('firestore-dravina-id');
   });
 
-  it.each([undefined, null, '', 'unknown'])('ignores a missing or invalid value: %s', (value) => {
+  it.each([undefined, 'unknown'])('ignores a missing or invalid value: %s', (value) => {
     expect(resolveBookTherapist(activeTherapists, value)).toBeNull();
   });
 

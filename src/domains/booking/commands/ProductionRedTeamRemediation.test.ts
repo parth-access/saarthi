@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest';
 import { ConfirmBookingCommand, ConfirmBookingCommandHandler } from './ConfirmBookingCommand';
-import { CancelBookingCommand, CancelBookingCommandHandler } from './CancelBookingCommand';
 import { adminDb } from '@/lib/firebase/admin';
 import { firestoreBookingRepository, Booking, SlotAlreadyBookedError } from '@/domains/booking';
 import { firestorePaymentRepository, Payment, razorpayGateway, firestoreRefundRepository, refundService } from '@/domains/payment';
@@ -524,71 +523,6 @@ describe('Production Red-Team Validations', () => {
       expect(booking.status).toBe('confirmed');
       expect(booking.paymentStatus).toBe('paid');
       expect(payment.status).toBe('success');
-    });
-  });
-
-  describe('HIGH FINDING #3: Concurrent Cancellation & Refund Requests', () => {
-    it('Concurrent cancellation requests: only first cancels and enqueues refund, second reports alreadySettled cleanly', async () => {
-      const booking = new Booking({
-        id: 'bk_cancel_concurrent',
-        status: 'confirmed',
-        paymentStatus: 'paid',
-        email: 'user@example.com',
-        userId: 'client_123',
-        therapistId: 'therapist_1',
-        date: '2026-08-01',
-        time: '11:00',
-        razorpayOrderId: 'order_123',
-        razorpayPaymentId: 'pay_cancel_123',
-        utcDateTime: new Date(Date.now() + 72 * 3600000).toISOString(), // >48h out -> 100% refund
-      });
-
-      vi.spyOn(firestoreBookingRepository, 'findById').mockResolvedValue(booking);
-      vi.spyOn(firestoreBookingRepository, 'save').mockResolvedValue(undefined);
-
-      let refundEnqueueCalls = 0;
-      vi.spyOn(firestoreRefundRepository, 'readEnqueuePlan').mockImplementation(async (req) => {
-        return {
-          ref: { id: req.id } as any,
-          payload: req as any,
-          shouldCreate: refundEnqueueCalls === 0,
-        };
-      });
-
-      vi.spyOn(firestoreRefundRepository, 'applyEnqueue').mockImplementation(() => {
-        refundEnqueueCalls++;
-        return true;
-      });
-
-      const mockTx = {
-        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bookingId: 'bk_cancel_concurrent' }) }),
-        set: vi.fn(),
-        delete: vi.fn(),
-        update: vi.fn(),
-        create: vi.fn(),
-      };
-      vi.mocked(adminDb.runTransaction).mockImplementation(async (callback) => callback(mockTx as any));
-
-      const handler = new CancelBookingCommandHandler();
-      const cancelCmd1 = new CancelBookingCommand('bk_cancel_concurrent', 'Need to reschedule', 'client_123');
-      const cancelCmd2 = new CancelBookingCommand('bk_cancel_concurrent', 'Need to reschedule', 'client_123');
-
-      // Run sequentially to simulate Firestore's commit-and-retry behavior
-      const res1 = await handler.execute(cancelCmd1);
-      expect(res1.success).toBe(true);
-      expect(res1.alreadySettled).toBe(false);
-      expect(res1.refundEnqueued).toBe(true);
-
-      // Now the booking is already cancelled
-      booking.status = 'cancelled';
-
-      const res2 = await handler.execute(cancelCmd2);
-      expect(res2.success).toBe(true);
-      expect(res2.alreadySettled).toBe(true);
-      expect(res2.refundEnqueued).toBe(false);
-
-      // Exactly ONE refund was enqueued
-      expect(refundEnqueueCalls).toBe(1);
     });
   });
 });

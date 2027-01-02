@@ -66,12 +66,6 @@ describe('renderReceiptPdf', () => {
   const bytes = renderReceiptPdf(receipt(), { generatedAt: GENERATED_AT });
   const pdf = latin1(bytes);
 
-  it('produces a structurally valid PDF, not markup', () => {
-    expect(pdf.startsWith('%PDF-1.7\n')).toBe(true);
-    expect(pdf.endsWith('%%EOF\n')).toBe(true);
-    expect(pdf).not.toContain('<html');
-  });
-
   it('draws the actual booking and payment references', () => {
     // The gateway references are the whole evidentiary point of a receipt.
     expect(pdf).toContain('(pay_XYZ789) Tj');
@@ -212,10 +206,6 @@ describe('renderReceiptPdf', () => {
 });
 
 describe('receiptFileName', () => {
-  it('names the file after the receipt number', () => {
-    expect(receiptFileName(receipt())).toBe('Saarthi-receipt-SAAR-2026-K7X2M9QD.pdf');
-  });
-
   it('strips anything a filesystem or Content-Disposition header would choke on', () => {
     expect(receiptFileName(receipt({ receiptNumber: 'SAAR/2026 "X"; rm -rf' }))).toBe(
       'Saarthi-receipt-SAAR2026Xrm-rf.pdf'

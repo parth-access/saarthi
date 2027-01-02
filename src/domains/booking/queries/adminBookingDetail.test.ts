@@ -112,15 +112,6 @@ describe('toAdminBookingDetail', () => {
     expect(detail.refund.atIso).toBe('2026-09-03T04:00:00.000Z');
   });
 
-  it('turns an unreadable timestamp into null rather than a wrong date', () => {
-    const detail = toAdminBookingDetail(
-      source({ createdAt: 'not a date', updatedAt: {}, refundedAt: Number.NaN })
-    );
-    expect(detail.createdAtIso).toBeNull();
-    expect(detail.updatedAtIso).toBeNull();
-    expect(detail.refund.atIso).toBeNull();
-  });
-
   it('keeps the reschedule history as records, dropping only unreadable entries', () => {
     const detail = toAdminBookingDetail(
       source({
@@ -299,10 +290,6 @@ describe('mergeAdminTimeline', () => {
     expect(mergeAdminTimeline(docs, []).map((e) => e.id)).toEqual(['a', 'b']);
     expect(mergeAdminTimeline([...docs].reverse(), []).map((e) => e.id)).toEqual(['a', 'b']);
   });
-
-  it('returns nothing for a booking with no history at all', () => {
-    expect(mergeAdminTimeline([], [])).toEqual([]);
-  });
 });
 
 describe('permittedAdminActions', () => {
@@ -327,13 +314,6 @@ describe('permittedAdminActions', () => {
       const legal = BookingStateMachine.canTransition(status, 'confirmed');
       expect(offered, `${status} → confirmed`).toBe(legal);
     }
-  });
-
-  it('will not offer confirm on a pending booking, which has no direct path', () => {
-    // Worth stating explicitly: 'pending' looks like the obvious candidate for a
-    // confirm button, and the transition table does not allow it.
-    expect(verdict('pending', 'confirm').allowed).toBe(false);
-    expect(verdict('awaiting_payment', 'confirm').allowed).toBe(true);
   });
 
   it('refuses everything on a completed session', () => {

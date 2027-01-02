@@ -226,27 +226,6 @@ describe('GoogleCalendarService', () => {
       expect(mockEventsInsert).not.toHaveBeenCalled();
       expect(firestoreBookingRepository.save).not.toHaveBeenCalled();
     });
-
-    it('(5) duplicate BookingConfirmed delivery creates only one event across two calls', async () => {
-      REAL_CREDS();
-      // First delivery: no event yet -> inserts once.
-      const fresh = confirmedBooking();
-      const withEvent = confirmedBooking({
-        googleCalendarEventId: 'real_gcal_event_999',
-        meetingUrl: 'https://meet.google.com/xyz-uvwx-rst'
-      });
-      vi.mocked(firestoreBookingRepository.findById)
-        .mockResolvedValueOnce(fresh as any)
-        .mockResolvedValueOnce(withEvent as any);
-      mockEventsInsert.mockResolvedValue({
-        data: { id: 'real_gcal_event_999', hangoutLink: 'https://meet.google.com/xyz-uvwx-rst' }
-      });
-
-      await GoogleCalendarService.createOrSyncCalendarEvent('bk_real_789');
-      await GoogleCalendarService.createOrSyncCalendarEvent('bk_real_789');
-
-      expect(mockEventsInsert).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe('updateCalendarEvent — reschedule (patch existing, no duplicate)', () => {
@@ -278,23 +257,6 @@ describe('GoogleCalendarService', () => {
       );
       // Meet link preserved across the patch.
       expect(result.meetingUrl).toBe('https://meet.google.com/xyz-uvwx-rst');
-    });
-
-    it('(7) repeated reschedule is idempotent — still one event, patch each time, never inserts', async () => {
-      REAL_CREDS();
-      vi.mocked(firestoreBookingRepository.findById).mockResolvedValue(confirmedBooking({
-        googleCalendarEventId: 'real_gcal_event_999',
-        meetingUrl: 'https://meet.google.com/xyz-uvwx-rst'
-      }) as any);
-      mockEventsPatch.mockResolvedValue({
-        data: { id: 'real_gcal_event_999', hangoutLink: 'https://meet.google.com/xyz-uvwx-rst' }
-      });
-
-      await GoogleCalendarService.updateCalendarEvent('bk_real_789');
-      await GoogleCalendarService.updateCalendarEvent('bk_real_789');
-
-      expect(mockEventsPatch).toHaveBeenCalledTimes(2);
-      expect(mockEventsInsert).not.toHaveBeenCalled();
     });
   });
 

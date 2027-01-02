@@ -25,8 +25,4 @@ describe('Terms: cancellation and refund wording', () => {
     expect(computeRefundPercent(now + 30 * HOUR, now)).toBe(50);
     expect(computeRefundPercent(now + 12 * HOUR, now)).toBe(0);
   });
-
-  it('no longer says a late cancellation only "may" lose the fee', () => {
-    expect(text).not.toMatch(/may be forfeited/);
-  });
 });

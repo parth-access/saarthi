@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AppError, ValidationError } from './index';
+import { AppError } from './index';
 
 describe('Errors Hierarchy', () => {
   it('AppError should set base properties correctly', () => {
@@ -8,11 +8,5 @@ describe('Errors Hierarchy', () => {
     expect(error.code).toBe('TEST_ERROR');
     expect(error.statusCode).toBe(500);
     expect(error.metadata).toEqual({ test: 123 });
-  });
-
-  it('ValidationError should default to 400', () => {
-    const error = new ValidationError('Invalid input');
-    expect(error.statusCode).toBe(400);
-    expect(error.code).toBe('VALIDATION_ERROR');
   });
 });

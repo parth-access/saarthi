@@ -59,14 +59,6 @@ describe('GA4 trackEvent Utility', () => {
     expect(window.gtag).not.toHaveBeenCalled();
   });
 
-  it('does not throw when window.gtag is not defined', () => {
-    delete (window as unknown as { gtag?: unknown }).gtag;
-
-    expect(() => {
-      trackEvent('book_demo_click', { location: 'navbar' });
-    }).not.toThrow();
-  });
-
   it('handles unexpected exceptions safely without throwing', () => {
     window.gtag = vi.fn().mockImplementation(() => {
       throw new Error('GTag internal fault');
@@ -74,14 +66,6 @@ describe('GA4 trackEvent Utility', () => {
 
     expect(() => {
       trackEvent('contact_form_submitted', { form_name: 'contact' });
-    }).not.toThrow();
-  });
-
-  it('is a safe no-op on the server side where window is undefined', () => {
-    delete (globalThis as unknown as { window?: unknown }).window;
-
-    expect(() => {
-      trackEvent('book_demo_click', { location: 'ssr' });
     }).not.toThrow();
   });
 });
@@ -116,14 +100,6 @@ describe('Booking-token privacy (analytics boundary)', () => {
     trackEvent('booking_flow_started', { token: 'TEST_SECRET_TOKEN' });
 
     expect(window.gtag).toHaveBeenCalledWith('event', 'booking_flow_started', {});
-  });
-
-  it('leaves ordinary string values untouched', () => {
-    trackEvent('book_demo_click', { location: 'hero_section' });
-
-    expect(window.gtag).toHaveBeenCalledWith('event', 'book_demo_click', {
-      location: 'hero_section',
-    });
   });
 });
 

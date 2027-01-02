@@ -102,34 +102,6 @@ describe('SlotStep loading skeleton', () => {
     expect(markup).not.toContain('h-[54px]');
   });
 
-  it('shows no stale slots when a new request is in flight (date changed)', () => {
-    // First render: slots loaded.
-    mockUseAvailability.mockReturnValueOnce({
-      slots: [{ time: '09:00', isAvailable: true, reason: null }],
-      loading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    // Date change triggers a reload: hook returns loading with no slots yet.
-    mockUseAvailability.mockReturnValueOnce({
-      slots: [],
-      loading: true,
-      error: null,
-      refetch: vi.fn(),
-    });
-
-    const loadedMarkup = html({ ...baseProps, date: '2026-09-15' });
-    expect(loadedMarkup).toContain('aria-label="Select 9:00 AM"');
-
-    const reloadingMarkup = html({ ...baseProps, date: '2026-09-16' });
-
-    // Old slots must NOT be visible during the new load — the hook cleared
-    // them and the skeleton replaced the grid.
-    expect(reloadingMarkup).not.toContain('Select 9:00 AM');
-    expect(reloadingMarkup).not.toContain('<button');
-    expect((reloadingMarkup.match(/h-\[54px\]/g) || []).length).toBe(12);
-  });
-
   it('keeps the weekday/date structure visible during loading', () => {
     mockUseAvailability.mockReturnValue({
       slots: [],

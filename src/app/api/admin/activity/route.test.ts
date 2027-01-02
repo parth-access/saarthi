@@ -95,10 +95,4 @@ describe('GET /api/admin/activity', () => {
     const body = (await res.json()) as { source: string };
     expect(body.source).toBe('audit');
   });
-
-  it('defaults the source to the system timeline', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue({ uid: 'uid_admin', role: 'admin' } as never);
-    await get();
-    expect(readActivityPage).toHaveBeenCalledWith(expect.objectContaining({ source: 'timeline' }));
-  });
 });

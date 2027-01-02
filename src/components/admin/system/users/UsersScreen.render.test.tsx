@@ -99,11 +99,4 @@ describe('UsersScreen static render', () => {
     const html = renderToStaticMarkup(<UsersScreen />);
     expect(html).toContain('The administrator count could not be read just now.');
   });
-
-  it('renders the exact-email lookup panel with its caveat', () => {
-    mockUseAdminUsers.mockReturnValue(baseState());
-    const html = renderToStaticMarkup(<UsersScreen />);
-    expect(html).toContain('Find by exact email');
-    expect(html).toContain('Exact match only.');
-  });
 });

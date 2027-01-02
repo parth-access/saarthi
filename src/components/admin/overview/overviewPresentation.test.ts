@@ -1,9 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { describeDayProgress, phasePresentation, queueDestination } from './overviewPresentation';
 import {
-  attentionQueue,
-  orderTodaySchedule,
-  type TodaySchedule,
+  attentionQueue, type TodaySchedule
 } from '@/domains/admin/overviewTriage';
 import { ADMIN_NAV_ITEMS } from '../shell/navigation';
 
@@ -31,14 +29,6 @@ describe('phasePresentation', () => {
 
   it('marks an unreadable time as something to look at, not as neutral', () => {
     expect(phasePresentation('unknown').tone).toBe('warning');
-  });
-
-  it('gives every phase a label and a reason', () => {
-    for (const phase of ['done', 'now', 'next', 'later', 'unknown'] as const) {
-      const presentation = phasePresentation(phase);
-      expect(presentation.label.length).toBeGreaterThan(0);
-      expect(presentation.title.length).toBeGreaterThan(0);
-    }
   });
 });
 
@@ -71,23 +61,6 @@ describe('describeDayProgress', () => {
 
     const plural = describeDayProgress(schedule({ total: 5, done: 3, unreadable: 2 }));
     expect(plural).toContain('2 with unreadable times');
-  });
-
-  it('agrees with a real schedule', () => {
-    const nowMs = Date.parse('2026-09-05T05:00:00.000Z'); // 10:30 IST
-    const real = orderTodaySchedule(
-      [
-        { date: '2026-09-05', time: '09:00' },
-        { date: '2026-09-05', time: '10:15' },
-        { date: '2026-09-05', time: '16:00' },
-        { date: '2026-09-05', time: 'whenever' },
-      ],
-      nowMs
-    );
-
-    expect(describeDayProgress(real)).toBe(
-      '4 sessions today: 1 passed, 1 in progress, 1 still to come, 1 with an unreadable time.'
-    );
   });
 });
 

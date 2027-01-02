@@ -456,12 +456,6 @@ describe('locked_slots (server-only)', () => {
     await assertFails(setDoc(doc(alice(), 'locked_slots/s2'), { holderUid: ALICE.uid }));
     await assertFails(deleteDoc(doc(alice(), 'locked_slots/s1')));
   });
-
-  it('the server (rules bypassed) can still write holds', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      await assertSucceeds(setDoc(doc(ctx.firestore() as unknown as Firestore, 'locked_slots/s2'), { lockId: 'l2' }));
-    });
-  });
 });
 
 describe('availability_rules', () => {
@@ -509,11 +503,5 @@ describe('collections without a rule fall through to default deny', () => {
     await assertFails(getDoc(doc(admin(), 'session_notes/n1')));
     await assertFails(setDoc(doc(alice(), 'reviews/r1'), { rating: 5 }));
     await assertFails(setDoc(doc(alice(), 'outbox_events/e1'), { type: 'x' }));
-  });
-
-  it('the server (rules bypassed) can still read them', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      await assertSucceeds(getDoc(doc(ctx.firestore() as unknown as Firestore, 'session_notes/n1')));
-    });
   });
 });

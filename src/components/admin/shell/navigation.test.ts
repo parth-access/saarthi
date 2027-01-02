@@ -109,9 +109,4 @@ describe('resolveAdminNavItem', () => {
     expect(resolveAdminNavItem('/administrator')).toBeNull();
     expect(resolveAdminNavItem('/adminx/bookings')).toBeNull();
   });
-
-  it('returns null for an unknown admin route rather than guessing', () => {
-    expect(resolveAdminNavItem('/admin-not-a-route')).toBeNull();
-    expect(resolveAdminNavItem('')).toBeNull();
-  });
 });

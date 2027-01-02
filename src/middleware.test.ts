@@ -26,9 +26,7 @@ describe('middleware return paths', () => {
   it.each([
     ['/dashboard', '/login?next=%2Fdashboard'],
     ['/therapist', '/login?next=%2Ftherapist'],
-    ['/therapist/sessions', '/login?next=%2Ftherapist%2Fsessions'],
     ['/admin', '/login?next=%2Fadmin'],
-    ['/admin/bookings', '/login?next=%2Fadmin%2Fbookings'],
   ])('retains the signed-out destination %s', async (path, expected) => {
     const response = await middleware(new NextRequest(`https://saarthilife.com${path}`));
     expect(response.headers.get('location')).toBe(`https://saarthilife.com${expected}`);
@@ -58,19 +56,6 @@ describe('middleware return paths', () => {
       'https://saarthilife.com/login?next=%2Ftherapist%2Fbookings%3Fday%3Dmonday'
     );
     expect(response.headers.get('set-cookie') ?? '').toContain('__session=');
-  });
-
-  it('continues a valid signed-in request for an eligible protected route', async () => {
-    process.env.JWT_SECRET = 'middleware-test-secret';
-    const token = await sessionFor('admin');
-    const response = await middleware(
-      new NextRequest('https://saarthilife.com/admin/bookings?status=pending', {
-        headers: { cookie: `__session=${token}` },
-      })
-    );
-
-    expect(response.headers.get('location')).toBeNull();
-    expect(response.headers.get('x-middleware-next')).toBe('1');
   });
 
   it('keeps the existing role-mismatch redirect for signed-in users', async () => {

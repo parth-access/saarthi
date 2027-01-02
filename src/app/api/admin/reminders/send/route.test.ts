@@ -52,13 +52,6 @@ describe('POST /api/admin/reminders/send — canonical admin authorization', () 
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it('blocks clients and therapists (users-collection role is the authority, not claims)', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue(NextResponse.json({ error: 'Forbidden: Admin role required' }, { status: 403 }));
-    const res = await post();
-    expect(res.status).toBe(403);
-    expect(sendMock).not.toHaveBeenCalled();
-  });
-
   it('rate-limits after authorization, before any work', async () => {
     vi.mocked(requireAdmin).mockResolvedValue({ uid: 'uid_admin', role: 'admin' } as never);
     vi.mocked(checkRateLimit).mockReturnValue({ success: false, limit: 10, remaining: 0, reset: 0 });

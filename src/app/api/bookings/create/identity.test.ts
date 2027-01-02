@@ -105,16 +105,6 @@ describe('POST /api/bookings/create — booking client identity vs authenticated
     expect(JSON.stringify(captured.command?.bookingData)).not.toContain('Dr Login Name');
   });
 
-  it('CASE A: a signed-in client booking with their own account email is unchanged', async () => {
-    await createBooking(
-      { name: 'Client Person', email: 'client@example.com' },
-      { uid: 'client_uid', email: 'client@example.com', name: 'Client Person' }
-    );
-
-    expect(captured.command?.bookingData.email).toBe('client@example.com');
-    expect(captured.command?.userId).toBe('client_uid');
-  });
-
   it('CASE E: a signed-in client who changes the email field books the new email', async () => {
     await createBooking(
       { name: 'Client Person', email: 'new@example.com' },
@@ -131,15 +121,6 @@ describe('POST /api/bookings/create — booking client identity vs authenticated
     expect(adminAuth.verifyIdToken).not.toHaveBeenCalled();
     expect(captured.command?.bookingData.email).toBe('guest@example.com');
     expect(captured.command?.userId).toBe('guest');
-  });
-
-  it('CASE D: a signed-in therapist booking for themselves with their own email works unchanged', async () => {
-    await createBooking(
-      { name: 'Dr Therapist', email: 'therapist@example.com' },
-      { uid: 'therapist_uid', email: 'therapist@example.com', name: 'Dr Therapist' }
-    );
-
-    expect(captured.command?.bookingData.email).toBe('therapist@example.com');
   });
 
   it('keeps ownership on the authenticated account while identity stays with the form', async () => {

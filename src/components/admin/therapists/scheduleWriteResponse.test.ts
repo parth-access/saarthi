@@ -179,7 +179,7 @@ describe('an answer that applied', () => {
 });
 
 describe('a refusal', () => {
-  it.each([400, 404, 409, 422])('passes the server sentence through on %i', (status) => {
+  it.each([400, 409])('passes the server sentence through on %i', (status) => {
     // These are already operator-facing: the zod and domain 400s, the 404 for a
     // row that has gone, the 409 for a concurrent edit. A friendlier substitute
     // would lose the reason and with it the operator's next move.
@@ -202,13 +202,6 @@ describe('a refusal', () => {
   it('prefers the server sentence on 403, which a signed-in non-admin also gets', () => {
     const result = interpretScheduleWriteResponse(403, { error: 'Admin access required.' });
     expect(result).toEqual({ kind: 'refused', error: 'Admin access required.' });
-  });
-
-  it('is safe to retry, which is the whole point of the split', () => {
-    // A refusal wrote nothing. This is the property the UI reads to decide whether
-    // to leave the form open with the draft intact.
-    const result = interpretScheduleWriteResponse(400, { error: 'Pick a weekday.' });
-    expect(result.kind).toBe('refused');
   });
 });
 

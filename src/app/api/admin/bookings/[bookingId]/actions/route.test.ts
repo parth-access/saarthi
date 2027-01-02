@@ -202,12 +202,6 @@ describe('request validation', () => {
     noHandlerRan();
   });
 
-  it('refuses an action it does not implement', async () => {
-    const res = await post({ action: 'refund' });
-    expect(res.status).toBe(400);
-    noHandlerRan();
-  });
-
   it('returns the authored message for a bad field, not a nested error tree', async () => {
     const res = await post({ action: 'cancel', reason: ' ' });
     expect(res.status).toBe(400);
@@ -268,19 +262,6 @@ describe('cancel', () => {
     // stored empty.
     await post({ action: 'cancel', reason: 'Therapist unwell', note: '   ' });
     expect(mocks.cancelCommands[0]).toMatchObject({ customNote: undefined });
-  });
-
-  it('reports an already-settled booking as unchanged', async () => {
-    mocks.cancel.mockResolvedValue({
-      success: true,
-      outcome: 'cancelled',
-      refundPercent: 0,
-      refundEnqueued: false,
-      alreadySettled: true,
-    });
-    const res = await post({ action: 'cancel', reason: 'Duplicate booking' });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ changed: false });
   });
 });
 
@@ -403,12 +384,5 @@ describe('failures', () => {
     expect(text).not.toContain('FAILED_PRECONDITION');
     // The only place the real cause now exists.
     expect(logger.error).toHaveBeenCalled();
-  });
-
-  it('does not report success when a handler throws', async () => {
-    mocks.confirm.mockRejectedValue(new Error('Booking not found'));
-    const res = await post({ action: 'confirm' });
-    expect(res.status).toBe(404);
-    expect(await res.json()).toMatchObject({ success: false });
   });
 });

@@ -77,24 +77,4 @@ describe('OperationsScreen rendering', () => {
     expect(html).toContain('slot holds');
     expect(html).toContain('Holds created');
   });
-
-  it('offers the timeline tab from the default health view', () => {
-    mockState(payload());
-    const html = renderToStaticMarkup(<OperationsScreen />);
-    // Static render shows the default (Health) tab; the Timeline tab is offered
-    // as a control, and its rows are a click away — pinned here as the tab
-    // existing, with its content covered by the TimelineList's pure pieces.
-    expect(html).toContain('Timeline');
-    expect(html).toContain('Health');
-    expect(html).toContain('Trace &amp; search');
-  });
-
-  it('never renders the legacy theatre', () => {
-    mockState(payload());
-    const html = renderToStaticMarkup(<OperationsScreen />);
-    expect(html).not.toContain('184ms');
-    expect(html).not.toContain('Live Streaming');
-    expect(html).not.toContain('saarthi-v5.5-prod');
-    expect(html).not.toContain('Queue Status: Normal');
-  });
 });

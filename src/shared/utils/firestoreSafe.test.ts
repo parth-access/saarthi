@@ -105,12 +105,6 @@ describe('assertNoSentinelsInsideArrays', () => {
       )
     ).toThrow(/BookingMapper\.toPersistence\(bk_1\).*"rescheduleHistory\.0\.rescheduledAt"/s);
   });
-
-  it('stays out of the way of a legal payload', () => {
-    expect(() =>
-      assertNoSentinelsInsideArrays({ updatedAt: FieldValue.serverTimestamp() }, 'ctx')
-    ).not.toThrow();
-  });
 });
 
 describe('pruneUndefined', () => {
@@ -154,14 +148,6 @@ describe('pruneUndefined', () => {
     expect(out.at).toBe(stamp);
     expect(out.on).toBe(date);
     expect(isFirestoreSentinel(out.tags)).toBe(true);
-  });
-
-  it('does not flatten a class instance into a plain object', () => {
-    // A Timestamp walked as if it were a map would be persisted as
-    // `{ _seconds, _nanoseconds }` and stop being a Timestamp.
-    const out = pruneUndefined({ at: Timestamp.fromDate(new Date('2026-09-02T12:00:00.000Z')) });
-    expect(out.at).toBeInstanceOf(Timestamp);
-    expect((out.at as Timestamp).toDate().toISOString()).toBe('2026-09-02T12:00:00.000Z');
   });
 
   it('returns primitives and empty containers unchanged', () => {

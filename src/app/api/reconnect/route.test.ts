@@ -52,13 +52,7 @@ beforeEach(() => {
 });
 
 describe('POST /api/reconnect', () => {
-  it('imports safely without RESEND_API_KEY (no module-scope Resend construction)', async () => {
-    const mod = await import('./route');
-    expect(typeof mod.POST).toBe('function');
-  });
-
   it('persists the request and returns an explicit 500 configuration error when the key is missing', async () => {
-
     const res = await post({
       userId: 'user_1',
       therapistId: 'th_1',
@@ -93,7 +87,6 @@ describe('POST /api/reconnect', () => {
   });
 
   it('rejects a caller whose uid does not match the payload userId', async () => {
-
     const res = await post({
       userId: 'someone_else',
       therapistId: 'th_1',

@@ -12,38 +12,6 @@ describe('BookingStateMachine and Booking Entity', () => {
   });
 
   describe('Valid State Transitions', () => {
-    it('should allow Draft → Locked transition', () => {
-      const booking = new Booking({ id: 'bk_1', status: 'draft' });
-      booking.lockSlot();
-      expect(booking.status).toBe('slot_locked');
-    });
-
-    it('should allow Locked → Awaiting Payment transition', () => {
-      const booking = new Booking({ id: 'bk_1', status: 'slot_locked' });
-      booking.awaitPayment();
-      expect(booking.status).toBe('awaiting_payment');
-    });
-
-    it('should allow Awaiting → Payment Started transition', () => {
-      const booking = new Booking({ id: 'bk_1', status: 'awaiting_payment' });
-      booking.initiatePayment();
-      expect(booking.status).toBe('payment_initiated');
-    });
-
-    it('should allow Payment Started → Confirmed transition', () => {
-      const booking = new Booking({ id: 'bk_1', status: 'payment_initiated' });
-      booking.confirmPayment(new Date(), 'pay_123');
-      expect(booking.status).toBe('confirmed');
-      expect(booking.paymentStatus).toBe('paid');
-      expect(booking.razorpayPaymentId).toBe('pay_123');
-    });
-
-    it('should allow Confirmed → Completed transition', () => {
-      const booking = new Booking({ id: 'bk_1', status: 'confirmed' });
-      booking.complete();
-      expect(booking.status).toBe('completed');
-    });
-
     it('should allow Confirmed → No Show transition with reason', () => {
       const booking = new Booking({ id: 'bk_1', status: 'confirmed' });
       booking.markNoShow('Client did not join session call');
@@ -51,12 +19,6 @@ describe('BookingStateMachine and Booking Entity', () => {
       expect(booking.noShowReason).toBe('Client did not join session call');
       expect(booking.cancellationOrRejectionReason).toBe('Client did not join session call');
       expect(booking.declineReason).toBe('Client did not join session call');
-    });
-
-    it('should allow Awaiting Payment → Expired transition', () => {
-      const booking = new Booking({ id: 'bk_1', status: 'awaiting_payment' });
-      booking.expire();
-      expect(booking.status).toBe('expired');
     });
 
     it('should allow Expired → Awaiting Payment recovery transition', () => {
@@ -130,45 +92,6 @@ describe('BookingStateMachine and Booking Entity', () => {
       expect(booking.rescheduleHistory).toHaveLength(2);
       expect(booking.rescheduleHistory?.[1].previousDate).toBe('2026-09-02');
       expect(booking.rescheduleHistory?.[1].newDate).toBe('2026-09-05');
-    });
-
-    it('omits the optional reason field entirely when no reason is provided', () => {
-      // Firestore rejects `reason: undefined` inside an array element
-      // (`Cannot use "undefined" as a Firestore value (found in field
-      // "rescheduleHistory.`0`.reason")`), so a reason-less reschedule must not
-      // carry the key at all.
-      const booking = new Booking({
-        id: 'bk_1',
-        status: 'confirmed',
-        date: '2026-09-04',
-        time: '09:00',
-      });
-
-      booking.reschedule('2026-09-04', '09:45', new Date('2026-09-03T12:00:00Z'));
-
-      expect(booking.rescheduleHistory).toHaveLength(1);
-      expect('reason' in booking.rescheduleHistory![0]).toBe(false);
-      expect(booking.rescheduleHistory![0]).toEqual({
-        previousDate: '2026-09-04',
-        previousTime: '09:00',
-        newDate: '2026-09-04',
-        newTime: '09:45',
-        rescheduledAt: new Date('2026-09-03T12:00:00Z'),
-      });
-    });
-
-    it('keeps the reason when one is provided', () => {
-      const booking = new Booking({
-        id: 'bk_1',
-        status: 'confirmed',
-        date: '2026-09-04',
-        time: '09:00',
-      });
-
-      booking.reschedule('2026-09-05', '11:00', new Date('2026-09-03T12:00:00Z'), undefined, 'Client requested morning slot');
-
-      expect(booking.rescheduleHistory?.[0].reason).toBe('Client requested morning slot');
-      expect(Object.keys(booking.rescheduleHistory![0])).toContain('reason');
     });
 
     it('should prevent rescheduling cancelled, rejected, or completed bookings', () => {

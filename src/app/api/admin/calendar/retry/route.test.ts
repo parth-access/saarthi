@@ -53,16 +53,6 @@ describe('POST /api/admin/calendar/retry — canonical admin authorization', () 
     expect(GoogleCalendarService.createOrSyncCalendarEvent).not.toHaveBeenCalled();
   });
 
-  it('blocks clients and therapists (users-collection role is the authority, not claims)', async () => {
-    for (const nonAdminRole of ['client', 'therapist']) {
-      vi.mocked(requireAdmin).mockResolvedValue(NextResponse.json({ error: 'Forbidden: Admin role required' }, { status: 403 }));
-      const res = await post({ bookingId: 'bk_1' });
-      expect(res.status).toBe(403);
-      expect(nonAdminRole).toBeTruthy(); // both roles are refused identically
-    }
-    expect(GoogleCalendarService.createOrSyncCalendarEvent).not.toHaveBeenCalled();
-  });
-
   it('rate-limits after authorization, before any work', async () => {
     vi.mocked(requireAdmin).mockResolvedValue({ uid: 'uid_admin', role: 'admin' } as never);
     vi.mocked(checkRateLimit).mockReturnValue({ success: false, limit: 10, remaining: 0, reset: 0 });

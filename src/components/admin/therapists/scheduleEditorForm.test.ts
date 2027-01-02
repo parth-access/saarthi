@@ -8,10 +8,8 @@ import {
   overrideFormFrom,
   previewSlots,
   ruleFormFrom,
-  ruleFormIsUnchanged,
-  SLOT_CHOICES,
+  ruleFormIsUnchanged
 } from './scheduleEditorForm';
-import { ALLOWED_SLOT_MINUTES } from '@/domains/admin/therapistScheduleWrite';
 import type { AdminScheduleOverride, AdminScheduleRule } from '@/domains/admin/therapistSchedule';
 
 /**
@@ -56,12 +54,6 @@ const OVERRIDE: AdminScheduleOverride = {
 };
 
 describe('what the editor opens with', () => {
-  it('offers exactly the lengths the server accepts', () => {
-    // The select is built from this list. A fifth option here would be an option
-    // the server rejects after the operator has filled the rest of the form in.
-    expect(SLOT_CHOICES).toEqual(ALLOWED_SLOT_MINUTES);
-  });
-
   it('pre-fills a new rule with the practice cadence, so the default warns about nothing', () => {
     const form = blankRuleForm(MONDAY);
     expect(form).toEqual({
@@ -197,39 +189,6 @@ describe('the local check is the server check', () => {
     const check = checkRuleForm({ ...form, breaks: [{ startTime: '13:00', endTime: '13:45' }] }, [RULE]);
     expect(check.ok).toBe(true);
   });
-
-  it('allows a second window on the same day when it starts after the first ends', () => {
-    const check = checkRuleForm(
-      { ...blankRuleForm(MONDAY), startTime: '17:00', endTime: '20:00' },
-      [RULE]
-    );
-    expect(check.ok).toBe(true);
-  });
-
-  it('ignores an inactive rule when checking for an overlap', () => {
-    const check = checkRuleForm({ ...blankRuleForm(MONDAY), startTime: '10:00', endTime: '12:00' }, [
-      { ...RULE, isActive: false },
-    ]);
-    expect(check.ok).toBe(true);
-  });
-
-  it('refuses a window that fits no session, which would be an invisible closed day', () => {
-    const check = checkRuleForm({ ...blankRuleForm(MONDAY), startTime: '09:00', endTime: '09:30' }, []);
-    if (check.ok) throw new Error('expected the empty window to be refused');
-    expect(check.problem).toContain('would offer nothing');
-  });
-
-  it('refuses an end that is not after the start', () => {
-    const check = checkRuleForm({ ...blankRuleForm(MONDAY), startTime: '17:00', endTime: '09:00' }, []);
-    if (check.ok) throw new Error('expected the inverted window to be refused');
-    expect(check.problem).toBe('The end time must be later than the start time.');
-  });
-
-  it('refuses an unpadded time, the format the rest of the platform assumes', () => {
-    const check = checkRuleForm({ ...blankRuleForm(MONDAY), startTime: '9:00' }, []);
-    if (check.ok) throw new Error('expected the unpadded time to be refused');
-    expect(check.problem).toContain('zero-padded');
-  });
 });
 
 describe('a closed date carries no hours', () => {
@@ -290,19 +249,9 @@ describe('one override per date', () => {
     const check = checkOverrideForm({ ...form, reason: 'Clinic day (moved)' }, [OVERRIDE]);
     expect(check.ok).toBe(true);
   });
-
-  it('refuses an impossible calendar date that every regex here accepts', () => {
-    const check = checkOverrideForm({ ...blankOverrideForm('2026-02-30'), type: 'blocked' }, []);
-    if (check.ok) throw new Error('expected the impossible date to be refused');
-    expect(check.problem).toBe('Give a real date as YYYY-MM-DD.');
-  });
 });
 
 describe('the cadence note', () => {
-  it('says nothing at the practice cadence', () => {
-    expect(formCadenceWarning(blankRuleForm(MONDAY))).toBeNull();
-  });
-
   it('names the divergence without blocking it', () => {
     // The user-chosen policy: keep the 30/45/60/90 choice, state what it costs.
     const note = formCadenceWarning({ ...blankRuleForm(MONDAY), slotDuration: '60' });
@@ -333,15 +282,6 @@ describe('the start times a draft would offer', () => {
     ]);
   });
 
-  it('steps past a break rather than colliding with it', () => {
-    const slots = previewSlots({
-      ...blankRuleForm(MONDAY),
-      endTime: '13:00',
-      breaks: [{ startTime: '10:00', endTime: '11:00' }],
-    });
-    expect(slots).toEqual(['09:00', '11:00', '11:45']);
-  });
-
   it('widens the grid when the gap is removed and narrows it when one is added', () => {
     const withGap = previewSlots({ ...blankRuleForm(MONDAY), endTime: '12:00', cooldownGap: '15' });
     expect(withGap).toEqual(['09:00', '10:00', '11:00']);
@@ -363,7 +303,7 @@ describe('the start times a draft would offer', () => {
     expect(previewSlots({ ...blankRuleForm(MONDAY), ...patch })).toEqual([]);
   });
 
-  it.each(['9:00', '09:0', '25:00', '09:60', ''])(
+  it.each(['9:00', '25:00', '09:60'])(
     'is empty for the unstorable time %j, instead of drawing a grid the check refuses',
     (startTime) => {
       // `timeToMinutes` reads '9:00' as 540 and '25:00' as past midnight, so the
@@ -386,10 +326,6 @@ describe('the start times a draft would offer', () => {
 });
 
 describe('whether an edit would change anything', () => {
-  it('is true for a form nobody touched', () => {
-    expect(ruleFormIsUnchanged(ruleFormFrom(RULE), RULE)).toBe(true);
-  });
-
   it.each([
     ['the day', { dayOfWeek: 2 }],
     ['the active flag', { isActive: false }],

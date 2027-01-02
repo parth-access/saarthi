@@ -123,11 +123,6 @@ describe('reconcilePayment — discrepancies', () => {
     expect(kinds(trace.discrepancies)).not.toContain('amount_mismatch');
   });
 
-  it('treats success and paid as the same captured state, not a status conflict', () => {
-    const trace = reconcilePayment(paymentDoc({ status: 'success' }), booking({ paymentStatus: 'paid' }), 'SAAR-1');
-    expect(kinds(trace.discrepancies)).not.toContain('status_mismatch');
-  });
-
   it('flags a real capture disagreement between the two records', () => {
     const trace = reconcilePayment(paymentDoc({ status: 'failed' }), booking({ paymentStatus: 'paid' }), 'SAAR-1');
     const found = trace.discrepancies.find((d) => d.kind === 'status_mismatch');

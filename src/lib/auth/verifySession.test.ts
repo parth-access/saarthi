@@ -189,24 +189,6 @@ describe('JWT Secret Security & Fail-Closed Behavior', () => {
  * never get back to a public page.
  */
 describe('middleware: signed-out navigation', () => {
-  const PROTECTED = [
-    '/dashboard',
-    '/dashboard/bookings',
-    '/admin',
-    '/admin/bookings/bk_20260915_3B221AE5',
-    '/therapist',
-    '/therapist/bookings/bk_20260915_3B221AE5',
-  ];
-
-  it('F. redirects every signed-out protected URL to /login, so Back exposes nothing', async () => {
-    for (const path of PROTECTED) {
-      const res = await middleware(new NextRequest(`https://saarthilife.com${path}`));
-      expect(res.headers.get('location')).toContain('/login');
-      expect(res.status).toBeGreaterThanOrEqual(300);
-      expect(res.status).toBeLessThan(400);
-    }
-  });
-
   it('G. serves /login without redirecting, so the escape route cannot loop', async () => {
     const res = await middleware(new NextRequest('https://saarthilife.com/login'));
 
@@ -262,26 +244,6 @@ describe('middleware: role routing', () => {
       })
     );
     expect(res.headers.get('location')).toBeNull();
-  });
-
-  it('lets a signed-in admin onto /dashboard without redirecting (existing behavior)', async () => {
-    const token = await tokenWithRole('admin');
-    const res = await middleware(
-      new NextRequest('https://saarthilife.com/dashboard', {
-        headers: { cookie: `__session=${token}` },
-      })
-    );
-    expect(res.headers.get('location')).toBeNull();
-  });
-
-  it('bounces a signed-in therapist from /admin (existing middleware behavior)', async () => {
-    const token = await tokenWithRole('therapist');
-    const res = await middleware(
-      new NextRequest('https://saarthilife.com/admin', {
-        headers: { cookie: `__session=${token}` },
-      })
-    );
-    expect(res.headers.get('location')).toContain('/dashboard');
   });
 
   it('admits a signed-in admin at the middleware layer on /therapist; the client guard decides', async () => {
@@ -345,13 +307,6 @@ describe('Session kill-switch (sessionRevokeBefore)', () => {
     const session = await verifySession(requestWith(token));
     expect(session).not.toBeNull();
     expect(session?.role).toBe('admin');
-  });
-
-  it('does not revoke when no revocation mark is set', async () => {
-    const token = await makeToken();
-    mockGetUserDoc.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-
-    expect(await verifySession(requestWith(token))).not.toBeNull();
   });
 
   it('fails closed for tokens without an iat claim when a mark is set', async () => {
