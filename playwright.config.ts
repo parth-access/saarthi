@@ -15,8 +15,11 @@ const firebase = 'sh -c \'if command -v firebase >/dev/null; then exec firebase 
 
 export default defineConfig({
   testDir: './e2e',
-  // One emulator and one fake gateway are shared, and each spec resets them.
-  fullyParallel: false,
+  globalSetup: './e2e/warm-routes.ts',
+  // One emulator and one fake gateway are shared, and each test resets them, so
+  // tests run one at a time. `fullyParallel` only lets CI's --shard split the
+  // suite by test instead of by file.
+  fullyParallel: true,
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
