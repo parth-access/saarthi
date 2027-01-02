@@ -20,8 +20,6 @@ function time12h(time: string): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-let ipCounter = 0;
-
 /** Therapist → session type → date → slot. Leaves the page on Details. */
 export async function pickSlot(page: Page, time: string, session: RegExp = /^Individual Therapy/) {
   await openSlots(page, session);
@@ -32,9 +30,11 @@ export async function pickSlot(page: Page, time: string, session: RegExp = /^Ind
 /** Therapist → session type → date. Leaves the page on the slot grid. */
 export async function openSlots(page: Page, session: RegExp) {
   // Each simulated customer gets its own client address, as real customers
-  // do, so the per-IP booking rate limit (5 a minute) never trips the suite.
-  ipCounter += 1;
-  await page.setExtraHTTPHeaders({ 'x-forwarded-for': `198.51.100.${(ipCounter % 250) + 1}` });
+  // do, so the per-IP limits (5 bookings a minute, 3 free calls a day) never
+  // trip the suite. Random, because a counter restarts with each worker and
+  // repeated runs then share addresses.
+  const octet = () => Math.floor(Math.random() * 256);
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': `198.18.${octet()}.${octet()}` });
   await page.goto('/book');
   await page.getByRole('button', { name: new RegExp(THERAPIST.name) }).click();
   await page.getByRole('button', { name: session }).click();
