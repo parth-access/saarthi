@@ -12,6 +12,7 @@
     "test:rules": "npx --yes firebase-tools@15.15.0 emulators:exec --only firestore --project demo-saarthi-rules 'vitest run --config vitest.rules.config.ts'"
   },
   "dependencies": {
+    "@googleapis/calendar": "^20.2.0",
     "@hookform/resolvers": "^5.9.2",
     "@radix-ui/react-slot": "^1.5.0",
     "@sentry/nextjs": "^10.76.2",
@@ -24,7 +25,6 @@
     "firebase": "^11.3.1",
     "firebase-admin": "^14.5.1",
     "framer-motion": "^12.43.0",
-    "googleapis": "^186.0.0",
     "jose": "^6.2.12",
     "lucide-react": "^0.475.0",
     "next": "15.5.29",
@@ -39,8 +39,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
     "@firebase/rules-unit-testing": "^4.0.1",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4.0.8",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^22.20.5",

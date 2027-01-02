@@ -13,22 +13,20 @@ const { mockEventsInsert, mockEventsDelete, mockEventsPatch, mockEventsGet, mock
   mockDocUpdate: vi.fn()
 }));
 
-vi.mock('googleapis', () => {
+vi.mock('@googleapis/calendar', () => {
   class MockOAuth2Client {
     setCredentials = vi.fn();
   }
   return {
-    google: {
-      auth: { OAuth2: MockOAuth2Client },
-      calendar: vi.fn().mockImplementation(() => ({
-        events: {
-          insert: mockEventsInsert,
-          delete: mockEventsDelete,
-          patch: mockEventsPatch,
-          get: mockEventsGet
-        }
-      }))
-    }
+    auth: { OAuth2: MockOAuth2Client },
+    calendar: vi.fn().mockImplementation(() => ({
+      events: {
+        insert: mockEventsInsert,
+        delete: mockEventsDelete,
+        patch: mockEventsPatch,
+        get: mockEventsGet
+      }
+    }))
   };
 });
 
@@ -319,7 +317,7 @@ describe('GoogleCalendarService', () => {
 
     it('gives the Calendar client and the token refresh a time limit', async () => {
       REAL_CREDS();
-      const { google } = await import('googleapis');
+      const google = await import('@googleapis/calendar');
       vi.mocked(firestoreBookingRepository.findById).mockResolvedValue(confirmedBooking() as any);
       mockEventsInsert.mockResolvedValue({ data: { id: eventId, hangoutLink: 'https://meet.google.com/a' } });
 
