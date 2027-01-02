@@ -1,8 +1,8 @@
-// googleapis is ~13 MB of generated API clients. It is loaded on first use, not
-// at import: this module sits under the event-bus listeners that every
+// The Calendar client alone: the full `googleapis` package carries every Google
+// product's types and clients. Loaded on first use, not at import: this module sits under the event-bus listeners that every
 // booking-touching route imports, so a static import put it into the cold
 // start of routes (availability, lock-slot) that never call Calendar.
-const loadGoogle = async () => (await import('googleapis')).google;
+const loadGoogle = () => import('@googleapis/calendar');
 import { createHash } from 'node:crypto';
 import { SESSION_DURATION_MINUTES } from '@/shared/constants';
 import { sessionMinutes } from '@/shared/booking/sessionOffers';
